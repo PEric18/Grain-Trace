@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17211c">
+<title>Grain Trace app</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a grain handler's phone app, checked in the ute or at the weighbridge
+   IDEA the paddock-to-plate flowsheet as a rail line diagram, with RFID tracers riding the grain
+   PICTURE the live station line on Flow, alert cards with next steps, tonnes-by-stage bars on Home
+   COLOUR eucalypt-black app bar, wheat gold for grain and farm, port blue for reads and sea, red for critical alerts
+   TYPE Big Shoulders Display (falls back to Android's condensed Roboto offline) for figures + system sans for text
+   LAYOUT one phone column: app bar, scrolling page, bottom tabs, bottom sheets; on a wide screen it sits in a phone frame */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1512);--ink:light-dark(#17211c,#e8eee9);--mut:light-dark(#55635b,#a3b3a9);--line:light-dark(#dde4de,#26322c);
+--panel:light-dark(#f3f5f1,#151f1a);--head:#17211c;--gold:light-dark(#d29514,#e6b23a);--goldt:light-dark(#835800,#f0c55e);--golds:light-dark(#fcf1d6,#33270b);
+--tan:light-dark(#f1e7d6,#2e271d);--tant:light-dark(#6b4f24,#e3c999);--sea:light-dark(#0f4c75,#6cb2e0);--seas:light-dark(#e3eef6,#10283a);
+--plate:light-dark(#f7e9e1,#33221b);--platet:light-dark(#8a3d17,#f0b08e);--bad:light-dark(#b42318,#ff8a7a);--bads:light-dark(#fdeceb,#3a1512);
+--disp:"Big Shoulders Display","sans-serif-condensed","Roboto Condensed","Arial Narrow",sans-serif;--sat:0px;--sab:0px}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+svg{flex:none}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:var(--panel);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button{font:inherit;color:inherit}
+#app{position:relative;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;max-width:760px;margin:0 auto;background:var(--bg);overflow:hidden}
+@media(min-width:900px){html:not(.native) #app{max-width:420px;height:calc(100% - 40px);margin:20px auto;border:9px solid var(--head);border-radius:34px;box-shadow:0 20px 50px rgb(0 0 0 / .2)}}
+.bar{background:var(--head);color:#eef3ef;display:flex;align-items:center;gap:8px;padding:calc(8px + var(--sat)) 8px 8px 16px}
+.bar .t{flex:1}
+.bar .t b{display:block;font:800 23px/1 var(--disp);letter-spacing:.01em}
+.bar .t span{font-size:13px;color:#b9c7be}
+.bar .clk{text-align:right;font-variant-numeric:tabular-nums}
+.bar .clk b{display:block;font:700 22px/1 var(--disp)}
+.bar .clk span{font-size:13px;color:#b9c7be}
+.ib{width:44px;height:44px;flex:none;border:0;border-radius:22px;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}
+.ib:active{background:#2d3f36}
+.ib.on{background:#e6b23a;color:#1b1404}
+main{overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 28px;-webkit-overflow-scrolling:touch}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--line);background:var(--bg);padding:4px 4px calc(4px + var(--sab))}
+.tab{position:relative;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:56px;justify-content:center;font-size:13px;font-weight:600;color:var(--mut);cursor:pointer;border-radius:12px}
+.tab[aria-current=page]{color:var(--ink)}
+.tab[aria-current=page] .pi{background:var(--golds);color:var(--goldt)}
+.tab .pi{width:52px;height:28px;border-radius:14px;display:grid;place-items:center}
+.tab .bd{position:absolute;top:3px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;font-weight:700}
+.ib:focus-visible,.tab:focus-visible,.btn:focus-visible,.row-b:focus-visible,.chip:focus-visible,.sw:focus-visible,.lnk:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+h1{font:800 30px/1.05 var(--disp);margin:2px 0 4px;text-wrap:balance}
+h2{font:800 22px/1.1 var(--disp);margin:0 0 8px}
+h3{font-size:15px;margin:14px 0 6px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:14px}
+.small{font-size:13px}
+.mut{color:var(--mut)}
+p{margin:0 0 8px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:var(--bg)}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.kp div{background:var(--panel);border-radius:14px;padding:10px 12px}
+.kp b{display:block;font:800 27px/1.05 var(--disp);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kp span{font-size:13px;color:var(--mut)}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);background:var(--bg);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#1b1404}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.w{width:100%}
+.btn:disabled{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:20px;white-space:nowrap;background:var(--panel);color:var(--mut)}
+.p-crit{background:var(--bads);color:var(--bad)}
+.p-warn{background:var(--golds);color:var(--goldt)}
+.p-info{background:var(--seas);color:var(--sea)}
+.p-ok{background:var(--seas);color:var(--sea)}
+.p-tan{background:var(--tan);color:var(--tant)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.r{text-align:right}
+.lnk{background:none;border:0;padding:0;color:var(--sea);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.row-b{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer}
+.row-b:last-child{border-bottom:0}
+.row-b .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--golds);color:var(--goldt)}
+.row-b .ic.crit{background:var(--bads);color:var(--bad)}
+.row-b .ic.info,.row-b .ic.sea{background:var(--seas);color:var(--sea)}
+.row-b b{display:block;font-weight:650;line-height:1.3}
+.row-b small{display:block;font-size:13px;color:var(--mut)}
+.al-top{border-radius:16px;padding:14px;margin-bottom:12px;background:var(--bads);color:var(--ink)}
+.al-top.warn{background:var(--golds)}
+.al-top.info,.al-top.ok{background:var(--seas)}
+.al-top h2{display:flex;align-items:center;gap:8px}
+.hb{margin:6px 0 12px}
+.hbr{display:grid;grid-template-columns:7.6em minmax(0,1fr) 5.4em;gap:8px;align-items:center;padding:4px 0;font-size:14px;width:100%;border:0;background:none;text-align:left;cursor:pointer}
+.hbr .tr{height:16px;border-radius:4px;background:var(--panel);overflow:hidden}
+.hbr .tr i{display:block;height:100%;border-radius:4px;background:var(--gold)}
+.hbr.sea .tr i{background:var(--sea)}
+.hbr.site .tr i{background:var(--tant)}
+.hbr.dest .tr i{background:var(--platet)}
+.rh{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px}
+.rh div{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.rh b{font:800 20px/1 var(--disp)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sea);margin-right:6px}
+.dot.warn{background:var(--gold)}
+.dot.crit{background:var(--bad)}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.feed li:last-child{border-bottom:0}
+.feed time{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.zone{font-size:13px;font-weight:700;color:var(--mut);margin:14px 0 2px 56px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:8px 0;border:0;background:none;text-align:left;cursor:pointer;position:relative}
+.st .ln{position:relative;width:44px;height:100%;min-height:62px;display:grid;place-items:center}
+.st .ln::before{content:"";position:absolute;left:19px;top:-10px;bottom:-10px;width:6px;background:var(--zc)}
+.st:first-of-type .ln::before{top:50%}
+.st.last .ln::before{bottom:50%}
+.st .n{position:relative;width:40px;height:40px;border-radius:50%;background:var(--bg);border:4px solid var(--zc);display:grid;place-items:center;font:800 18px/1 var(--disp)}
+.st b{display:block;font-weight:650}
+.st small{display:block;font-size:13px;color:var(--mut)}
+.st .t{font:800 20px/1 var(--disp);white-space:nowrap;text-align:right}
+.z-farm{--zc:var(--gold)}
+.z-site{--zc:var(--tant)}
+.z-port{--zc:var(--sea)}
+.z-dest{--zc:var(--platet)}
+.rf{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:700;padding:1px 7px 1px 4px;border-radius:12px;background:var(--seas);color:var(--sea);margin-top:3px}
+.rf.live{animation:ping 1s ease-out}
+.rf.bad{background:var(--bads);color:var(--bad)}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--sea) 70%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+.seg{display:flex;gap:4px;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--panel);margin-bottom:12px;overflow-x:auto}
+.seg button{flex:1 0 auto;min-height:40px;padding:0 12px;border:0;border-radius:9px;background:none;font-weight:650;font-size:14px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 2px rgb(0 0 0 / .15)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.chip{flex:none;min-height:38px;padding:0 13px;border-radius:19px;border:1px solid var(--line);background:var(--bg);font-weight:650;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:10px 0 5px}
+input,select,textarea{font:16px system-ui,Roboto,sans-serif;min-height:46px;width:100%;padding:9px 12px;border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;text-align:left}
+.sw .k{flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative}
+.sw .k::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--bg);transition:transform .2s;box-shadow:0 1px 2px rgb(0 0 0 / .3)}
+.sw[aria-checked=true] .k{background:var(--sea)}
+.sw[aria-checked=true] .k::after{transform:translateX(18px)}
+.steps{list-style:none;margin:0;padding:0}
+.steps li button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;width:100%;text-align:left;border:0;background:none;padding:8px 0;cursor:pointer;font-size:14.5px}
+.steps .cb{width:24px;height:24px;border-radius:6px;border:2px solid color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center;color:transparent}
+.steps .d .cb{background:var(--sea);border-color:var(--sea);color:#fff}
+.steps .d span:last-child{color:var(--mut);text-decoration:line-through}
+.opt{display:flex;gap:10px;align-items:center;width:100%;min-height:48px;padding:8px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-align:left;cursor:pointer}
+.opt[aria-pressed=true]{border-color:var(--sea);box-shadow:inset 0 0 0 2px var(--sea)}
+.ev{margin:0;padding-left:18px;font-size:14px}
+.ev li{margin-bottom:4px}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:15px;top:16px;bottom:16px;width:2px;background:var(--line)}
+.tl li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;padding:6px 0;position:relative;font-size:14px}
+.tl .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:800 16px/1 var(--disp);background:var(--ink);color:var(--bg);z-index:1;box-shadow:0 0 0 3px var(--bg)}
+.tl li.fut{color:var(--mut)}
+.tl li.fut .n{background:var(--panel);color:var(--mut)}
+.tl .x{margin-top:3px;padding:5px 9px;border-radius:8px;background:var(--seas);color:var(--sea);font-size:13px;overflow-wrap:anywhere}
+.org{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.org:last-child{border-bottom:0}
+.ob{grid-column:1/-1;position:relative;height:20px;background:var(--panel);border-radius:5px}
+.ob i{position:absolute;inset:0 auto 0 0;background:var(--gold);border-radius:5px}
+.ob s{position:absolute;top:-3px;bottom:-3px;width:0;border-left:3px solid var(--ink)}
+.ob.sea i{background:var(--sea)}
+.org .v{text-align:right}
+.org .v b{font:800 22px/1 var(--disp)}
+.epc{font-family:ui-monospace,monospace;font-size:12.5px;color:var(--mut);overflow-wrap:anywhere}
+.dr{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dr:last-child{border-bottom:0}
+.dr time{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.empty{padding:20px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px}
+.sheet{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;justify-content:flex-end;background:rgb(0 0 0 / .4)}
+.sheet.on{display:flex}
+.sheet .sh{background:var(--bg);border-radius:22px 22px 0 0;max-height:92%;overflow-y:auto;overscroll-behavior:contain;padding:8px 16px calc(22px + var(--sab))}
+.sheet.full .sh{max-height:100%;height:100%;border-radius:0;padding-top:calc(10px + var(--sat))}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.shh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
+.x{width:44px;height:44px;flex:none;border-radius:22px;border:0;background:var(--panel);cursor:pointer;display:grid;place-items:center}
+.ban{position:absolute;left:10px;right:10px;top:calc(8px + var(--sat));z-index:12;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;padding:10px 12px;border-radius:16px;border:0;text-align:left;background:var(--bg);box-shadow:0 8px 26px rgb(0 0 0 / .28);transform:translateY(-140%);transition:transform .35s;cursor:pointer}
+.ban.on{transform:none}
+#net{display:none;align-items:center;gap:8px;padding:7px 16px;font-size:14px;font-weight:600;background:var(--golds);color:var(--goldt)}
+#net.on{display:flex}
+#net.ok{background:var(--seas);color:var(--sea)}
+#net button{margin-left:auto;min-height:34px;padding:0 12px;border-radius:17px;border:0;background:var(--bg);font-weight:700;cursor:pointer}
+.tab .pi{width:44px}
+.lg{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.lg:last-child{border-bottom:0}
+.lg .th{width:56px;height:56px;border-radius:10px;background:var(--panel);display:grid;place-items:center;color:var(--mut);overflow:hidden}
+.lg .th img{width:100%;height:100%;object-fit:cover}
+.lg b{font-weight:650}
+.lg small{display:block;font-size:13px;color:var(--mut)}
+.lg p{margin:3px 0 0;font-size:14px}
+.pv{position:relative;margin:10px 0;border-radius:14px;overflow:hidden;background:var(--panel)}
+.pv img{display:block;width:100%;max-height:260px;object-fit:cover}
+.pv button{position:absolute;top:8px;right:8px;background:rgb(0 0 0 / .55);color:#fff}
+.uc{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.uc .hd{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.uc .no{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--golds);color:var(--goldt);font:800 20px/1 var(--disp)}
+.uc h3{margin:0;font-size:17px}
+.uc .ben{background:var(--seas);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
+.uc ol{margin:6px 0 10px;padding-left:20px;font-size:14px}
+.uc ol li{margin-bottom:4px}
+.ban .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--bads);color:var(--bad)}
+.ban.warn .ic{background:var(--golds);color:var(--goldt)}
+.ban.info .ic{background:var(--seas);color:var(--sea)}
+.ban b{display:block;font-size:13px}
+.toast{position:absolute;left:50%;bottom:calc(76px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:500;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:calc(100% - 32px);font-size:14px}
+.toast.on{opacity:1}
+.note{font-size:13px;color:var(--mut);margin-top:14px}
+@media(prefers-reduced-motion:reduce){.rf.live{animation:none}.ban,.sw .k::after{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="t"><b>GRAIN TRACE</b><span id="mode">Simulation</span></div>
+    <div class="clk"><b id="clk">--:--</b><span id="clkd"></span></div>
+    <button class="ib" id="runBtn" data-act="run" aria-label="Run simulation"></button>
+    <button class="ib" data-act="settings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+  <div id="net" role="status" aria-live="polite"></div>
+  <main id="view"><p class="sub">Building sample history…</p></main>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sh" id="shIn"></div></div>
+  <button class="ban" id="ban" aria-live="polite"></button>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+</div>
+<script>
+{
+const MIN=6e4,HR=36e5,DAY=864e5,KEY='graintrace-demo-v1';
+const P=s=>Date.parse('2026-'+s+':00+10:00');
+const T0=P('11-30T14:20');
+const fmT=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const fmD=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short',day:'numeric',month:'short'});
+const fmH=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',hour:'numeric',hourCycle:'h23'});
+const fT=ms=>fmT.format(ms),fD=ms=>fmD.format(ms).replace(',',''),fDT=ms=>fD(ms)+', '+fT(ms);
+const ago=ms=>{const m=Math.round((S.now-ms)/MIN);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago';};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n0=v=>Math.round(v).toLocaleString('en-AU'),n1=v=>(+v).toLocaleString('en-AU',{minimumFractionDigits:1,maximumFractionDigits:1}),n2=v=>(+v).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tt=v=>n0(v)+' t',sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0),plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const $=id=>document.getElementById(id);
+const rnd=()=>(S.rs=S.rs*16807%2147483647)/2147483647,R=(a,b,d=1)=>+(a+rnd()*(b-a)).toFixed(d);
+const NATIVE=typeof window.GrainTrace!=='undefined';
+if(NATIVE)document.documentElement.classList.add('native');
+
+const IC={home:'<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>',flow:'<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M8.3 6.2l7.4 4.6M8.3 17.8l7.4-4.6"/>',
+bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',data:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+combine:'<path d="M3 17h11v-6H8l-2 3H3z"/><path d="M14 11l3-4h4M1 13l2 2"/><circle cx="7" cy="18" r="2"/><circle cx="12.5" cy="18" r="1.5"/>',chaser:'<path d="M3 8h13l-1.5 7h-10z"/><circle cx="7" cy="17.5" r="2"/><circle cx="12" cy="17.5" r="2"/><path d="M16 12h5"/>',
+mother:'<path d="M4 5h16v6l-4 5H8l-4-5z"/><path d="M6 16v4M18 16v4M12 16v3"/>',auger:'<path d="M3 21L19 5M17 3l4 4M5 21h5M8 16l2 2M12 12l2 2"/>',silo:'<path d="M7 21V8a5 3 0 0 1 10 0v13"/><path d="M5 21h14M7 12h10M7 16h10"/>',
+truck:'<path d="M2 6h11v10H2zM13 9h4l3 3v4h-7z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',probe:'<path d="M9 3h6M10 3v6l-5 10h14L14 9V3"/><path d="M7.5 14h9"/>',bunker:'<path d="M2 18c3-9 17-9 20 0z"/><path d="M6 15l5-3.5M13 11.5l5 3.5M2 18h20"/>',
+blend:'<path d="M4 21V7a2.5 2 0 0 1 5 0v14M10 21V7a2.5 2 0 0 1 5 0v14M16 21V7a2.5 2 0 0 1 5 0v14M2 21h20"/>',train:'<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 13h.01M15 13h.01M8 16l-2 4M16 16l2 4"/>',
+dome:'<path d="M2 19a10 10 0 0 1 20 0z"/><path d="M8 19a4 6 0 0 1 8 0M2 19h20"/>',ship:'<path d="M3 15h18l-2.5 5h-13z"/><path d="M6 15V9h8v6M14 11h4v4M9 9V6h2v3"/>',crane:'<path d="M5 21V5h13M5 9l6-4M18 5v5M16 10h4v3h-4zM2 21h20"/>',
+mill:'<path d="M4 21V11l5-3v3l5-3v3l5-3v13z"/><path d="M8 21v-4h3v4"/>',rfid:'<path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/><circle cx="12" cy="12" r="1.5"/>',
+alert:'<path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17v.5"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>',check:'<path d="M5 12l4 4 10-10"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',
+play:'<path d="M7 5l12 7-12 7z" fill="currentColor"/>',pause:'<path d="M8 5v14M16 5v14"/>',share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+log:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',wifi:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>',wifioff:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0" opacity=".35"/><circle cx="12" cy="19.5" r="1"/><path d="M3 3l18 18"/>',cloud:'<path d="M7 18a5 5 0 0 1-.5-10 6 6 0 0 1 11.5 2 4 4 0 0 1 0 8z"/><path d="M9.5 13l2 2 3.5-3.5"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',tracer:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 10a3 3 0 0 0 0 4M14.5 10a3 3 0 0 1 0 4"/>'};
+const I=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+
+const ST=[null,
+ {n:'Combine harvester',sh:'Combine',d:'Header cuts and threshes. The yield monitor logs tonnes against the paddock.',z:'farm',ic:'combine'},
+ {n:'Mobile field bin (chaser bin)',sh:'Chaser bin',d:'Chaser bin carts grain from the header. Its reader reads the header tag at each unload, and its doser drops one RFID tracer per 10 t, registered to the paddock.',z:'farm',ic:'chaser'},
+ {n:'Mobile mother bin',sh:'Mother bin',d:'Buffer bin at the paddock edge.',z:'farm',ic:'mother'},
+ {n:'Augers and tube conveyors',sh:'Augers',d:'Moves grain into on-farm storage.',z:'farm',ic:'auger'},
+ {n:'Medium flat-base silo',sh:'Flat-base silo',d:'On-farm storage until trucks outload it.',z:'farm',ic:'silo'},
+ {n:'Bulk grain trucks',sh:'Bulk trucks',d:'Road haul to the rail head. A portal at each farm gate reads the prime mover, both trailer tags and the tracers in the load.',z:'site',ic:'truck'},
+ {n:'Rail head sampling and receival',sh:'Sampling & receival',d:'Weighbridge, probe sample and grade.',z:'site',ic:'probe'},
+ {n:'On-ground bunker storage',sh:'Bunker storage',d:'Stacker into tarped bunkers by grade. A reader at the stacker reads each truck and its tracers as it tips.',z:'site',ic:'bunker'},
+ {n:'Recovery into blending silos',sh:'Blending silos',d:'Bunker grain is recovered and blended to the train\'s spec.',z:'site',ic:'blend'},
+ {n:'Train loading station',sh:'Train loading',d:'The load-out bin fills each wagon. A reader reads each wagon tag and the tracers going in.',z:'site',ic:'train'},
+ {n:'Despatch port stockpiles',sh:'Port stockpiles',d:'Domed storage at the export terminal, by grade.',z:'port',ic:'dome'},
+ {n:'Recovery and blending into ships',sh:'Ship loading',d:'Shiploader fills the export parcel, then the voyage.',z:'port',ic:'ship'},
+ {n:'Receival port ship unloader',sh:'Ship unloader',d:'Discharge at the destination port.',z:'dest',ic:'crane'},
+ {n:'Milling and consumer plate',sh:'Milling & plate',d:'Tracers are screened out at the mill\'s cleaning stage, then flour goes to bread and noodles.',z:'dest',ic:'mill'}];
+const ZN={farm:'On farm',site:'Road and rail head',port:'Port and ship',dest:'Destination'};
+const FARMS={A:{name:'Demo farm A',town:'Pittsworth',pads:['North block','Creek paddock','Bore paddock','Hill block','Lagoon paddock']},B:{name:'Demo farm B',town:'Dalby',pads:['Paddock 7','Top paddock','Back block','Gate paddock','Windmill paddock']},C:{name:'Demo farm C',town:'Cecil Plains',pads:['Long paddock','River flat','Black soil block','Airstrip paddock','Middle paddock']}};
+const HEADERS=[{id:'H1',farm:'B',cb:'CB-1'},{id:'H2',farm:'A',cb:'CB-2'},{id:'H3',farm:'C',cb:'CB-3'}];
+const TRUCKS=[['T21','214·QXR','Sam K.'],['T22','388·KJD','Priya N.'],['T23','507·PLM','Jack O.'],['T24','119·WRT','Mel T.'],['T25','642·BNF','Dan W.'],['T26','731·GHS','Hana L.'],['T27','265·RTA','Omar B.'],['T28','840·LKP','Kim S.']].map(([id,rego,driver])=>({id,rego,driver}));
+const SHIPS=[['MV Coral Meridian','Jakarta, Indonesia'],['MV Southern Tern','Busan, South Korea'],['MV Kestrel Bay','Ho Chi Minh City, Vietnam'],['MV Pacific Wren','Manila, Philippines']];
+const GRADES=['APW1','H2','ASW1'];
+const DW={1:10,2:12,3:20,4:6,6:40,7:18,9:45,10:360,13:1440};
+const DEF_PLAN={2:true,6:true,8:true,10:true};
+const TPR={2:1,6:.96,8:.93,10:.97};
+const ROLES=['Site supervisor','Maintenance','Logistics','Quality','Grower liaison'];
+const truck=id=>TRUCKS.find(t=>t.id===id);
+function epc(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}let x='';for(let i=0;i<4;i++){h=Math.imul(h^(h>>>15),2246822507)>>>0;x+=h.toString(16).padStart(8,'0');}return('E2806894'+x).slice(0,24).toUpperCase().match(/.{4}/g).join(' ');}
+
+let S;
+const lot=id=>S.lots.find(l=>l.id===id);
+function asset(id,type,name){if(!S.assets[id])S.assets[id]={id,type,name:name||id,epc:epc(id),reads:0,last:null,lastRd:''};return S.assets[id];}
+function readerOf(s,l){
+  if(s===2)return['RD-02-'+l.cb.slice(-1),'Chaser bin '+l.cb];
+  if(s===6)return['RD-06-'+l.farm,FARMS[l.farm].name+' gate portal'];
+  if(s===8)return['RD-08','Bunker stacker, Dalby rail head'];
+  if(s===10)return['RD-10','Train load-out, Dalby rail head'];
+  return['RD-'+String(s).padStart(2,'0'),ST[s].sh+' (added reader)'];
+}
+function note(x,k){S.log.push({t:S.now,x,k:k||''});if(S.log.length>120)S.log.shift();}
+
+/* ---------- alert rules ---------- */
+const RULES={
+  reader:{n:'Reader read rate dropping',sev:'warn',
+    steps:o=>[`Check the antenna cables and connectors on ${o.rd}`,`Clean dust and chaff off the antenna faces`,`Check nothing metal is parked or stacked between the antennas and the vehicles`,`Pass a test tag through and check the signal strength (RSSI)`,`If reads stay low, restart the reader and check its power supply`],
+    res:()=>['Antenna cable reseated','Antenna faces cleaned','Reader restarted','Reader replaced','False alarm'],fix:a=>clearRd(a)},
+  offline:{n:'Reader not reading',sev:'crit',
+    steps:o=>[`Check ${o.rd} has power (status light on)`,`Check the network link to the reader`,`Restart the reader`,`Until it is back, confirm loads passing ${o.where} from weighbridge tickets`],
+    res:()=>['Power restored','Network restored','Reader restarted','Reader replaced'],fix:a=>clearRd(a)},
+  misplaced:{n:'Misplaced tracers: segregation breach',sev:'crit',
+    steps:o=>[`Stop outloading from ${o.cell} until it is checked`,`Check receival ticket and driver docket for ${o.rego}`,`Take a probe sample from the ${o.cell} tip face`,`Decide: move the grain, accept it as a blend-down, or regrade the bunker`,`Tell the affected grower(s) if any grain is regraded`],
+    res:o=>['Grain moved to the correct bunker',`Accepted as blend-down to ${o.cg}`,'False alarm: tracer registration error'],fix:(a,i)=>fixMis(a,i)},
+  doser:{n:'Tracer doser not dosing',sev:'crit',
+    steps:o=>[`Check the tracer magazine on ${o.cb} is not empty`,`Clear any jam in the doser feed`,`Run a test drop and check RD-02 registers the tracer`,`Flag the untraced loads so their paddock origin relies on records`],
+    res:()=>['Jam cleared and doser tested','Magazine was empty: refilled','Doser replaced'],fix:a=>{delete S.faults.doser[a.ref.cb];S.nodose[a.ref.cb]=0;if(S.mag[a.ref.cb]<100)S.mag[a.ref.cb]+=500;}},
+  magazine:{n:'Tracer magazine low',sev:'info',
+    steps:o=>[`Take a box of 500 tracers to ${o.cb}`,`Refill the magazine and log the new tracer number range`,`Check the doser drops cleanly after refilling`],
+    res:()=>['Refilled with 500 tracers','Refilled with 1,000 tracers'],fix:(a,i)=>{S.mag[a.ref.cb]+=i===1?1000:500;}},
+  field:{n:'Fault reported from the field',sev:'warn',
+    steps:o=>[`Call ${o.device} about what they saw`,`Check ${o.ref||'the equipment'} on site`,'Fix it, or book the repair',`Log the fix with a photo so the record is complete`],
+    res:()=>['Fixed on site','Repair booked','No fault found'],fix:()=>{}},
+  overdue:{n:'Load overdue between readers',sev:'warn',
+    steps:o=>[`Call ${o.driver} on ${o.rego}`,`Check if the truck went to another receival site`,`Check RD-08 and the rail head weighbridge for an arrival with no read`,`If the load can't be found, hold its paddock record for review`],
+    res:()=>['Truck arrived late','Delivered to another site','Load lost: written off'],fix:(a,i)=>{const l=lot(a.ref.lot);if(!l)return;if(i===0){l.stuck=false;}else{l.done=true;l.lost=i===1?'Delivered to another site':'Written off';}}}
+};
+function clearRd(a){const rd=a.ref.rd;delete S.faults.rd[rd];(S.ar||(S.ar={}))[rd]=S.now;for(const b of S.alerts)if(b!==a&&b.status!=='resolved'&&b.ref.rd===rd)closeAlert(b,0,'Cleared with '+a.id,true);}
+function fixMis(a,i){
+  for(const id of a.ref.lots){const l=lot(id);if(!l)continue;
+    if(i===0){l.cell=cellFor(l.grade);l.misrouted=false;}else if(i===1){l.tested=l.tested||l.grade;l.grade=a.ref.cg;l.misrouted=false;}}
+  S.mis=S.mis.filter(m=>m.cell!==a.ref.cell);
+}
+function raise(rule,key,o){
+  let a=S.alerts.find(x=>x.key===key&&x.status!=='resolved');
+  if(a){a.upd=S.now;if(o.ev)a.ev=o.ev;if(o.detail)a.detail=o.detail;if(o.impact)a.impact=o.impact;if(o.ref)a.ref=o.ref;return a;}
+  const R0=RULES[rule];
+  a={id:'AL-'+String(S.seq.al++).padStart(3,'0'),rule,key,sev:R0.sev,t:S.now,title:o.title,where:o.where||'',detail:o.detail||'',impact:o.impact||'',ev:o.ev||[],
+    steps:R0.steps(o).map(x=>({x,d:0})),res:R0.res(o),ref:o.ref||{},status:'open',owner:null,log:[{t:S.now,x:'Raised by rule: '+R0.n}]};
+  S.alerts.push(a);note(`${a.id} raised: ${a.title}`,'alert');
+  if(S.seeding)S.sched.push({t:S.now+(40+rnd()*200)*MIN,a:'resolve',id:a.id,r:Math.floor(rnd()*Math.max(1,a.res.length-1))});
+  else S.fresh=a.id;
+  return a;
+}
+function closeAlert(a,i,txt,auto){
+  if(a.status==='resolved')return;
+  a.status='resolved';a.resolved={t:S.now,r:a.res[i],note:txt||'',by:auto?(S.seeding?ROLES[Math.floor(rnd()*3)]:'System'):S.role};
+  a.log.push({t:S.now,x:`Resolved by ${a.resolved.by}: ${a.res[i]}${txt?'. '+txt:''}`});
+  if(!txt||!txt.startsWith('Cleared with'))RULES[a.rule].fix(a,i);
+  note(`${a.id} resolved: ${a.res[i]}`,'ok');
+}
+function attempt(rd,s,v,any){const a=S.att[rd]||(S.att[rd]=[]);a.push({t:S.now,v,any,s});if(a.length>40)a.shift();
+  const fresh=a.filter(x=>x.t>((S.ar||{})[rd]||0)),r2=fresh.filter(x=>x.t>S.now-2*HR),rec=r2.length>=6?r2:fresh.slice(-6),miss=rec.filter(x=>!x.v).length,last3=fresh.slice(-3),where=readerOf(s,{cb:'CB-'+rd.slice(-1),farm:rd.slice(-1)})[1];
+  if(last3.length===3&&last3.every(x=>!x.any)&&!S.alerts.some(x=>x.key==='offline:'+rd&&x.status!=='resolved'))
+    raise('offline','offline:'+rd,{rd,where,title:`${rd} has stopped reading`,where:`Stage ${s}, ${where}`,detail:`The last 3 vehicles past ${rd} produced no reads at all: no vehicle tags and no tracers.`,impact:'Custody at this point is unconfirmed until the reader is back. Loads are still moving.',ev:a.slice(-3).map(x=>`${fT(x.t)}: nothing read`),ref:{rd}});
+  else if(miss>=S.th.miss&&!S.alerts.some(x=>(x.key==='reader:'+rd||x.key==='offline:'+rd)&&x.status!=='resolved'))
+    raise('reader','reader:'+rd,{rd,title:`${rd} missed ${miss} of the last ${rec.length} vehicle tags`,where:`Stage ${s}, ${where}`,detail:`Read success at ${rd} fell to ${Math.round((1-miss/rec.length)*100)}% over its last ${rec.length} passes. Normal is above 95%.`,impact:'Tracers are still being read on most passes, so paddock origin holds. Vehicle custody has gaps.',ev:rec.filter(x=>!x.v).map(x=>`${fT(x.t)}: vehicle tag not read${x.any?', tracers read':''}`),ref:{rd}});
+}
+
+/* ---------- simulation ---------- */
+function trRead(l,s,f){
+  if(!l.tr||!l.tr.length)return{ids:[],n:0};const p=f==='off'?0:f==='weak'?.55:(TPR[s]||.95),ids=[];let n=0;
+  for(const id of l.tr){const x=S.tracers[id];if(x.rec)continue;n++;if(rnd()<p){x.seen[s]=S.now;ids.push(id);}}
+  return{ids,n};
+}
+function read(l,e,ids,canMiss){
+  const s=e.s;if(!S.plan[s]){e.how='inferred';return;}
+  const [rd,where]=readerOf(s,l),f=S.faults.rd[rd],tr=trRead(l,s,f);
+  if(tr.n)e.trc={k:tr.ids.length,n:tr.n};
+  const vm=f==='off'||(canMiss&&rnd()<(f==='weak'?.6:S.missP));
+  attempt(rd,s,!vm,!vm||tr.ids.length>0);
+  if(vm&&!tr.ids.length){e.how='missed';e.rd=rd;return;}
+  const tags=vm?[]:ids.map(id=>{const a=S.assets[id];a.reads++;a.last=S.now;a.lastRd=rd;return{id,epc:a.epc,name:a.name};});
+  const r={t:S.now,s,rd,where,tags,trs:tr.ids,rssi:-Math.round(R(f==='weak'?62:43,f==='weak'?79:71,0)),ant:1+Math.floor(rnd()*4),lot:l.id,vm:vm?1:0};
+  e.how=vm?'tracer':'rfid';e.read=r;S.reads.push(r);if(S.reads.length>1200)S.reads.splice(0,200);S.pulse[s]=1;
+}
+function dose(l){
+  const key=l.farm+'|'+l.pad,cb=l.cb;S.dose[key]=(S.dose[key]||0)+l.t;l.tr=[];
+  if(S.faults.doser[cb]||S.mag[cb]<=0){S.dose[key]=Math.min(S.dose[key],10);S.nodose[cb]=(S.nodose[cb]||0)+1;l.notr=true;
+    if(S.nodose[cb]>=2){const nl=S.lots.filter(x=>x.cb===cb&&x.notr&&!x.done);raise('doser','doser:'+cb,{cb,title:`Doser on ${cb} has not dosed for ${S.nodose[cb]} loads`,where:`Stage 2, chaser bin ${cb}`,detail:`RD-02 registered no new tracers from ${cb} for the last ${S.nodose[cb]} loads from ${l.pad}.${S.mag[cb]<=0?' The magazine is empty.':''}`,impact:`${plural(nl.length,'load')} (${tt(sum(nl,'t'))}) have no tracers. Their paddock origin will rely on records only.`,ev:nl.slice(-6).map(x=>`${x.id}: ${x.t} t from ${x.pad}, 0 tracers`),ref:{cb}});}
+    return;}
+  S.nodose[cb]=0;
+  while(S.dose[key]>=10&&S.mag[cb]>0){S.dose[key]-=10;S.mag[cb]--;const n=S.seq.tc++,id='TC-'+String(n).padStart(5,'0');
+    S.tracers[id]={id,eng:String(n).padStart(5,'0'),epc:epc(id),farm:l.farm,pad:l.pad,lot:l.id,ins:S.now,seen:{},wagon:null,rec:null};l.tr.push(id);}
+  magCheck(cb);
+}
+function magCheck(cb){
+  if(S.mag[cb]<S.th.mag)raise('magazine','mag:'+cb,{cb,title:`Tracer magazine on ${cb} is low: ${S.mag[cb]} left`,where:`Stage 2, chaser bin ${cb}`,detail:`At the current harvest rate that is about ${Math.max(1,Math.round(S.mag[cb]/4))} more loads.`,impact:'When it runs out, loads from this header go untraced.',ref:{cb}});
+}
+function mix(A,B,f){
+  if(!B.length)return;const ta=A.flatMap(l=>(l.tr||[]).map(id=>[l,id])),n=Math.floor(ta.length*f);
+  for(let i=0;i<n;i++){const [la,ia]=ta[Math.floor(rnd()*ta.length)],lb=B[Math.floor(rnd()*B.length)];if(!lb.tr||!lb.tr.length)continue;
+    const k=la.tr.indexOf(ia);if(k<0)continue;const j=Math.floor(rnd()*lb.tr.length),ib=lb.tr[j];la.tr[k]=ib;lb.tr[j]=ia;S.tracers[ia].lot=lb.id;S.tracers[ib].lot=la.id;}
+}
+const cellFor=g=>'Bunker B'+(GRADES.indexOf(g)+1)+' ('+g+')';
+function enter(l,s){
+  l.stage=s;l.enter=S.now;const e={s,t:S.now},F=FARMS[l.farm];
+  if(s===1){e.how='logged';e.x=`Harvested by ${l.header} at ${F.name}, ${l.pad}. Yield monitor: ${l.t} t`;}
+  else if(s===2){dose(l);e.x=`${l.header} unloaded into chaser bin ${l.cb}. ${l.notr?'No tracers dosed':plural(l.tr.length,'tracer')+' dosed and registered to '+l.pad}`;read(l,e,[l.header]);}
+  else if(s===3){e.x=`Into mother bin MB-${l.farm}`;asset('MB-'+l.farm,'Mother bin');read(l,e,['MB-'+l.farm]);}
+  else if(s===4){e.x='Augered into on-farm storage';asset('AU-'+l.farm,'Auger');read(l,e,['AU-'+l.farm]);}
+  else if(s===5){e.x=`Into flat-base silo FS-${l.farm}`;asset('FS-'+l.farm,'Flat-base silo');read(l,e,['FS-'+l.farm]);l.rel=S.now+(50+rnd()*160)*MIN;}
+  else if(s===6){const busy=new Set(S.lots.filter(x=>!x.done&&(x.stage===6||x.stage===7)).map(x=>x.truck)),free=TRUCKS.filter(t=>!busy.has(t.id)),pool=free.length?free:TRUCKS,tk=pool[Math.floor(rnd()*pool.length)];
+    l.truck=tk.id;e.x=`Outloaded onto ${tk.rego} (${tk.driver}), out the ${F.name} gate`;read(l,e,[tk.id,tk.id+'-A',tk.id+'-B'],true);if(S.faults.stuck>0){S.faults.stuck--;l.stuck=true;}}
+  else if(s===7){const tk=truck(l.truck),g=rnd()<.6?'APW1':rnd()<.6?'H2':'ASW1';l.grade=g;l.net=+(l.t+R(-.9,.9,2)).toFixed(2);l.prot=g==='H2'?R(11.5,11.9):g==='APW1'?R(10.5,11.4):R(9.6,10.4);l.ticket='RT-'+S.seq.tk++;
+    e.x=`Weighed and sampled: ${n2(l.net)} t net, ${g}, protein ${n1(l.prot)}%. Ticket ${l.ticket}`;if(S.plan[7])read(l,e,[tk.id]);else e.how='logged';}
+  else if(s===8){const tk=truck(l.truck);let g=l.grade;if(S.faults.misroute>0){S.faults.misroute--;g=GRADES.find(x=>x!==l.grade);l.misrouted=true;}
+    l.cell=cellFor(g);e.x=`${tk.rego} tipped into ${l.cell}`;read(l,e,[tk.id],true);
+    if(l.misrouted&&e.trc&&e.trc.k){S.mis.push({t:S.now,lot:l.id,cell:l.cell,k:e.trc.k,g:l.grade});
+      const ms=S.mis.filter(m=>m.cell===l.cell&&m.t>S.now-DAY),k=sum(ms,'k');
+      if(k>=S.th.misplaced){const cg=l.cell.match(/\((.+)\)/)[1],ls=ms.map(m=>lot(m.lot)).filter(Boolean),inCell=S.lots.filter(x=>!x.done&&x.stage===8&&x.cell===l.cell);
+        raise('misplaced','mis:'+l.cell,{cell:l.cell,cg,rego:tk.rego,title:`${k} ${l.grade} tracers read going into ${l.cell}`,where:'Stage 8, bunker stacker RD-08',
+          detail:`RD-08 read ${k} tracers registered to ${l.grade} loads tipping into the ${cg} bunker. The threshold is ${S.th.misplaced} misplaced tracers in 24 hours.`,
+          impact:`${tt(sum(ls,'net'))} of ${l.grade} is in the wrong segregation. ${tt(sum(inCell,'net'))} in ${l.cell} is at risk of being out of spec.`,
+          ev:ms.map(m=>`${fT(m.t)}: ${m.lot} (${m.g}) tipped by ${truck(lot(m.lot).truck).rego}, ${m.k} tracers read`),ref:{cell:l.cell,cg,lots:ms.map(m=>m.lot)}});}}}
+  else if(s===9){e.x=`Recovered from ${l.cell} into blending silos for ${l.train}`;asset('BS-1','Blending silo','Blending silo BS-1');read(l,e,['BS-1']);}
+  else if(s===10){const tr=S.trains.find(t=>t.id===l.train);let rem=l.net;l.wagons=[];
+    while(rem>.01){let w=tr.wagons[tr.ci];if(!w||w.t>=55-.01){w={id:'GW-'+(3001+(tr.w0+tr.wagons.length)%64),t:0};tr.wagons.push(w);tr.ci=tr.wagons.length-1;asset(w.id,'Wagon');}
+      const put=Math.min(rem,55-w.t);w.t+=put;rem-=put;l.wagons.push({id:w.id,t:+put.toFixed(2)});}
+    for(const id of l.tr||[]){let q=rnd()*l.net,w=l.wagons[0];for(const x of l.wagons){if(q<x.t){w=x;break;}q-=x.t;}S.tracers[id].wagon=tr.id+'/'+w.id;}
+    e.x=`Loaded on ${tr.id}: ${l.wagons.map(w=>w.id).join(', ')}`;read(l,e,l.wagons.map(w=>w.id),true);}
+  else if(s===11){l.dome='Dome '+(GRADES.indexOf(l.grade)+1);e.x=`Unloaded at Port of Brisbane into ${l.dome}`;read(l,e,l.wagons.map(w=>w.id));}
+  else if(s===12){e.x=`Loaded into ${l.ship}, parcel ${l.parcel}, bound for ${l.dest}`;asset('SL-1','Shiploader','Shiploader SL-1');if(S.plan[12])read(l,e,['SL-1']);else e.how='logged';l.arr=S.now+7*DAY;}
+  else if(s===13){e.x=`Discharged at ${l.dest}`;asset('SU-1','Ship unloader','Ship unloader');read(l,e,['SU-1']);}
+  else if(s===14){l.flour='FL-'+S.seq.fl++;asset('MI-1','Mill intake','Mill intake');read(l,e,['MI-1']);const nr=(l.tr||[]).filter(id=>!S.tracers[id].rec).length;(l.tr||[]).forEach(id=>{S.tracers[id].rec=S.now;});
+    e.x=`Milled in ${l.dest.split(',')[0]}: flour lot ${l.flour}. ${plural(nr,'tracer')} screened out at cleaning`;}
+  const old=l.hist.findIndex(h=>h.s===s);if(old>=0)l.hist.splice(old,1);l.hist.push(e);
+}
+function newLot(){
+  const h=HEADERS[S.hx++%HEADERS.length],F=FARMS[h.farm];
+  const hp=S.hp[h.id]||(S.hp[h.id]={i:Math.floor(rnd()*5),n:0,cap:48+Math.floor(rnd()*20)});if(hp.n>=hp.cap){hp.i=(hp.i+1)%F.pads.length;hp.n=0;hp.cap=48+Math.floor(rnd()*20);}hp.n++;
+  const l={id:'LD-'+S.seq.lot++,farm:h.farm,pad:F.pads[hp.i],header:h.id,cb:h.cb,t:R(36.5,40),stage:0,hist:[],tr:[]};
+  S.lots.push(l);enter(l,1);return l;
+}
+function pickGrade(b){return GRADES.map(g=>[g,b.filter(l=>l.grade===g).length]).sort((a,c)=>c[1]-a[1])[0][0];}
+function callTrain(min){
+  const b=S.lots.filter(l=>!l.done&&l.stage===8);if(b.length<min)return null;
+  const cells=[...new Set(b.map(l=>l.cell))],openMis=S.alerts.filter(a=>a.rule==='misplaced'&&a.status!=='resolved').map(a=>a.ref.cell);
+  const ok=b.filter(l=>!openMis.includes(l.cell));if(ok.length<min)return null;
+  const g=pickGrade(ok),ls=ok.filter(l=>l.cell===cellFor(g)).sort((a,c)=>a.enter-c.enter).slice(0,60);if(ls.length<min)return null;
+  mix(ls,ok.filter(l=>l.cell===cellFor(g)&&!ls.includes(l)),.18);
+  const tr={id:'TR-'+S.seq.tr++,grade:g,dep:S.now,wagons:[],ci:-1,w0:Math.floor(rnd()*64),n:ls.length};S.trains.push(tr);
+  ls.forEach(l=>{l.train=tr.id;enter(l,9);});note(`${tr.id} called: ${ls.length} loads of ${g}`,'rail');return tr;
+}
+function callShip(min){
+  const b=S.lots.filter(l=>!l.done&&l.stage===11);if(b.length<min)return null;
+  const g=pickGrade(b),ls=b.filter(l=>l.grade===g).sort((a,c)=>a.enter-c.enter).slice(0,120);if(ls.length<min)return null;
+  mix(ls,b.filter(l=>l.grade===g&&!ls.includes(l)),.1);
+  const [ship,dest]=SHIPS[S.seq.pc%SHIPS.length],pc='PC-'+S.seq.pc++;
+  ls.forEach(l=>{l.ship=ship;l.dest=dest;l.parcel=pc;enter(l,12);});note(`${pc} loaded onto ${ship} for ${dest}`,'ship');return{pc,ship,dest,t:sum(ls,'net'),n:ls.length};
+}
+function inject(f,arg){
+  if(f==='weak'||f==='off')S.faults.rd[arg]=f;
+  else if(f==='misroute')S.faults.misroute+=1;
+  else if(f==='doser')S.faults.doser[arg]=true;
+  else if(f==='stuck')S.faults.stuck+=1;
+  else if(f==='mag'){S.mag[arg]=Math.min(S.mag[arg],S.th.mag-1);magCheck(arg);}
+}
+function advance(mins,step=1){
+  for(let i=0;i<mins;i+=step){
+    S.now+=step*MIN;
+    for(const l of S.lots){
+      if(l.done)continue;const s=l.stage,el=S.now-l.enter;
+      if(s===5){if(S.now>=l.rel)enter(l,6);}
+      else if(s===8||s===11)continue;
+      else if(s===6&&l.stuck){if(el>=S.th.overdue*MIN&&!S.alerts.some(a=>a.key==='overdue:'+l.id)){const tk=truck(l.truck);raise('overdue','overdue:'+l.id,{rego:tk.rego,driver:tk.driver,title:`${l.id} not at the rail head ${Math.round(el/HR*10)/10} h after leaving the farm`,where:`Between RD-06-${l.farm} and RD-08`,detail:`${tk.rego} was read at the ${FARMS[l.farm].name} gate at ${fT(l.enter)}. The trip normally takes about 40 minutes.`,impact:`${tt(l.t)} from ${l.pad} is unaccounted for.`,ev:[`${fT(l.enter)}: RD-06-${l.farm} read ${tk.rego} and ${(l.hist.find(h=>h.s===6).trc||{k:0}).k} tracers`,'No read at RD-08 since'],ref:{lot:l.id}});}}
+      else if(s===12){if(S.now>=l.arr)enter(l,13);}
+      else if(s===14){if(el>=2*DAY)l.done=true;}
+      else if(el>=DW[s]*MIN)enter(l,s+1);
+    }
+    const hr=+fmH.format(S.now);S.hacc+=step;
+    if(hr>=6&&hr<20&&S.hacc>=15){S.hacc=0;newLot();}
+    if(S.auto){callTrain(60);callShip(120);}
+    if(S.sched.length&&S.sched.some(j=>j.t<=S.now)){const due=S.sched.filter(j=>j.t<=S.now).sort((a,b)=>a.t-b.t);S.sched=S.sched.filter(j=>j.t>S.now);
+      for(const j of due){if(j.a==='fault')inject(j.f,j.arg);else if(j.a==='resolve'){const a=S.alerts.find(x=>x.id===j.id);if(a)closeAlert(a,Math.min(j.r,a.res.length-1),'',true);}}}
+    if(S.random&&!S.seeding&&rnd()<step/(9*60)){const k=Math.floor(rnd()*5),rds=['RD-08','RD-10','RD-06-A','RD-06-B','RD-06-C'];
+      if(k===0)inject('weak',rds[Math.floor(rnd()*5)]);else if(k===1)inject('misroute');else if(k===2)inject('doser',HEADERS[Math.floor(rnd()*3)].cb);else if(k===3)inject('stuck');else inject('off',rds[Math.floor(rnd()*5)]);}
+  }
+}
+function seed(){
+  S={v:1,rs:9,now:T0-12*DAY,run:false,speed:5,auto:true,random:false,seeding:true,plan:{...DEF_PLAN},th:{misplaced:3,miss:3,mag:40,overdue:150},role:'Site supervisor',
+    lots:[],tracers:{},dose:{},hp:{},mag:{'CB-1':500,'CB-2':500,'CB-3':500},nodose:{},assets:{},reads:[],att:{},mis:[],alerts:[],faults:{rd:{},doser:{},misroute:0,stuck:0},sched:[],log:[],trains:[],pulse:{},hx:0,hacc:0,missP:.025,
+    seq:{lot:23001,tr:1160,pc:401,tk:5001,fl:7001,tc:1,al:1},ui:{view:'home',dt:'reads',q:'',tm:'parcel',org:null,opad:'B|Paddock 7',trace:null,af:'open',rf:'all'}};
+  for(const f in FARMS)FARMS[f].pads.forEach(p=>{S.dose[f+'|'+p]=rnd()*10;});
+  HEADERS.forEach(h=>{asset(h.id,'Header','Header '+h.id+' ('+FARMS[h.farm].name+')');asset(h.cb,'Chaser bin','Chaser bin '+h.cb);});
+  TRUCKS.forEach(t=>{asset(t.id,'Prime mover',t.rego+' prime mover');asset(t.id+'-A','Trailer',t.rego+' trailer A');asset(t.id+'-B','Trailer',t.rego+' trailer B');});
+  const F=(d,h,f,arg)=>S.sched.push({t:T0-d*DAY+h*HR,a:'fault',f,arg});
+  F(10,9,'weak','RD-08');F(8,11,'misroute');F(8,11.2,'misroute');F(6,8,'doser','CB-2');F(5,13,'stuck');F(4.5,10,'off','RD-10');F(3,9,'weak','RD-06-C');F(2,16,'misroute');F(2,16.1,'misroute');
+  S.sched.sort((a,b)=>a.t-b.t);
+  advance(12*DAY/MIN-300,5);
+  for(const a of S.alerts)if(a.status!=='resolved')closeAlert(a,0,'',true);
+  S.sched=S.sched.filter(j=>j.a==='fault');S.faults={rd:{},doser:{},misroute:0,stuck:0};
+  S.seeding=false;
+  inject('weak','RD-06-B');inject('misroute');S.mag['CB-3']=Math.min(S.mag['CB-3'],52);
+  advance(300,1);
+  S.now=T0;S.pulse={};S.fresh=null;S.auto=true;S.random=true;
+  return S;
+}
+
+/* ---------- persistence and native bridge ---------- */
+const DB={p:null,open(){if(!this.p)this.p=new Promise((res,rej)=>{try{const r=indexedDB.open('graintrace',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('outbox'))d.createObjectStore('outbox',{keyPath:'id'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}});return this.p;},
+  async tx(st,mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction(st,mode),q=fn(t.objectStore(st));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});},
+  get(k){return this.tx('kv','readonly',s=>s.get(k));},set(k,v){return this.tx('kv','readwrite',s=>s.put(v,k));},
+  all(){return this.tx('outbox','readonly',s=>s.getAll());},put(o){return this.tx('outbox','readwrite',s=>s.put(o));}};
+function save(){const j=JSON.stringify(S);if(NATIVE&&window.GrainTrace.saveState){try{window.GrainTrace.saveState(j);return;}catch(e){}}
+  DB.set('sim',j).catch(()=>{try{localStorage.setItem(KEY,j);}catch(e){}});}
+async function loadAsync(){try{const j=await DB.get('sim');if(j){const s=JSON.parse(j);if(s&&s.v===1)return s;}}catch(e){}return load();}
+function load(){try{const j=NATIVE&&window.GrainTrace.loadState?window.GrainTrace.loadState():localStorage.getItem(KEY);if(!j)return null;const s=JSON.parse(j);return s&&s.v===1?s:null;}catch(e){return null;}}
+window.appSave=save;
+window.onInsets=(t,b)=>{document.documentElement.style.setProperty('--sat',t+'px');document.documentElement.style.setProperty('--sab',b+'px');};
+if(NATIVE){try{const [t,b]=String(window.GrainTrace.insets()).split(',');window.onInsets(+t||0,+b||0);}catch(e){}}
+const hist=[];
+window.appBack=()=>{if($('sheet').classList.contains('on')){closeSheet();return true;}if(hist.length){S.ui.view=hist.pop();render(true);return true;}if(S.ui.view!=='home'){S.ui.view='home';render(true);return true;}return false;};
+function share(title,text){
+  if(NATIVE&&window.GrainTrace.share){window.GrainTrace.share(title,text);return;}
+  if(navigator.share){navigator.share({title,text}).catch(()=>{});return;}
+  try{navigator.clipboard.writeText(text).then(()=>toast('Copied to clipboard'),()=>toast('Sharing is not available here'));}catch(e){toast('Sharing is not available here');}
+}
+
+/* ---------- UI helpers ---------- */
+function toast(x){const t=$('toast');t.textContent=x;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600);}
+function banner(a){const b=$('ban');b.className='ban '+a.sev;b.innerHTML=`<span class="ic">${I(a.sev==='info'?'info':'alert')}</span><span><b>${a.sev==='crit'?'Critical alert':a.sev==='warn'?'Warning':'Notice'} · ${a.id}</b>${esc(a.title)}</span>`;b.dataset.id=a.id;b.classList.add('on');clearTimeout(banner.h);banner.h=setTimeout(()=>b.classList.remove('on'),6000);}
+const atStage=s=>S.lots.filter(l=>!l.done&&l.stage===s);
+const openAlerts=()=>S.alerts.filter(a=>a.status!=='resolved');
+const SEVN={crit:'Critical',warn:'Warning',info:'Notice'};
+const sevOrder={crit:0,warn:1,info:2};
+const reads24=()=>S.reads.filter(r=>r.t>S.now-DAY);
+const HOW={rfid:['RFID read','p-ok'],logged:['Logged','p-warn'],inferred:['Inferred',''],missed:['Missed read','p-crit'],tracer:['Tag missed, tracers read','p-ok']};
+const howPill=h=>{const [t,c]=HOW[h]||HOW.inferred;return`<span class="pill ${c}">${t}</span>`;};
+const tl=(id,txt)=>`<button class="lnk" data-act="traceLoad" data-id="${esc(id)}">${esc(txt||id)}</button>`;
+function readerStats(){
+  const r=reads24(),out={};
+  for(const rd of Object.keys(S.att)){const a=S.att[rd].filter(x=>x.t>S.now-DAY);if(!a.length)continue;const rr=r.filter(x=>x.rd===rd),tn=rr.reduce((s,x)=>s+(x.trs?x.trs.length:0),0);
+    out[rd]={n:a.length,ok:a.filter(x=>x.v).length,fault:S.faults.rd[rd]||null,rssi:rr.length?Math.round(sum(rr,'rssi')/rr.length):null,tr:tn,al:openAlerts().find(x=>x.ref.rd===rd)};}
+  return out;
+}
+
+/* ---------- views ---------- */
+const V={};
+V.home=()=>{
+  const live=S.lots.filter(l=>!l.done&&l.stage<14),oa=openAlerts().sort((a,b)=>sevOrder[a.sev]-sevOrder[b.sev]||b.t-a.t),r=reads24();
+  const tracersIn=Object.values(S.tracers).filter(x=>!x.rec).length,trR=r.filter(x=>x.s!==2),trN=trR.reduce((s,x)=>s+(x.trs?x.trs.length:0),0);
+  const lotsTr=S.lots.filter(l=>l.hist.some(h=>h.s>=6&&h.s!==7&&h.trc&&h.t>S.now-DAY)),exp=lotsTr.reduce((s,l)=>s+l.hist.filter(h=>h.s>=6&&h.trc&&h.t>S.now-DAY).reduce((a,h)=>a+h.trc.n,0),0);
+  const att=Object.values(S.att).flat().filter(x=>x.t>S.now-DAY);
+  const groups=[['Paddock & bins',[1,2,3,4],'farm'],['Farm silos',[5],'farm'],['Road & receival',[6,7],'site'],['Bunkers & blending',[8,9],'site'],['Train',[10],'site'],['Port stockpiles',[11],'sea'],['At sea',[12],'sea'],['Destination',[13,14],'dest']];
+  const gv=groups.map(([n,ss,c])=>[n,ss.reduce((a,s)=>a+atStage(s).reduce((b,l)=>b+(l.net||l.t),0),0),c,ss[0]]),mx=Math.max(...gv.map(g=>g[1]),1);
+  const top=oa[0],cnt=k=>oa.filter(a=>a.sev===k).length;
+  const ps=parcels(),pl=ps.find(p=>p.lots.some(l=>!l.done&&l.stage===12)),od=pl&&originData({k:'parcel',id:pl.id}),rs=readerStats();
+  return`<h1>Paddock to plate</h1><p class="sub">${fD(S.now)} · 3 farms, Dalby rail head, Port of Brisbane</p>
+  <button class="btn w" style="margin-bottom:12px" data-act="showcase">${I('star',18)}Showcase: 5 use cases to try</button>
+  ${top?`<section class="al-top ${top.sev}"><h2>${I(top.sev==='info'?'info':'alert',22)}${plural(oa.length,'open alert')}</h2><p class="small">${cnt('crit')} critical · ${cnt('warn')} warning · ${cnt('info')} notice</p><p><b>${esc(top.title)}</b></p><p class="small">Next step: ${esc((top.steps.find(s=>!s.d)||top.steps[0]).x)}</p><div class="row"><button class="btn pri" data-act="openAlert" data-id="${top.id}">Open ${top.id}</button><button class="btn" data-act="go" data-id="alerts">All alerts</button></div></section>`
+   :`<section class="al-top ok"><h2>${I('check',22)}All clear</h2><p class="small">No open alerts. Readers and dosers are working normally.</p></section>`}
+  <div class="kp"><div><b>${tt(sum(live,'t'))}</b><span>In the chain now</span></div><div><b>${n0(tracersIn)}</b><span>Tracers in the grain</span></div>
+  <div><b>${att.length?(att.filter(x=>x.v).length/att.length*100).toFixed(1):'–'}%</b><span>Vehicle tag reads, 24 h</span></div><div><b>${exp?(trN/exp*100).toFixed(1):'–'}%</b><span>Tracer read rate, 24 h</span></div>
+  <div><b>${S.lots.filter(l=>l.hist[0].t>S.now-DAY).length}</b><span>Loads harvested, 24 h</span></div><div><b>${n0(r.reduce((s,x)=>s+x.tags.length+(x.trs?x.trs.length:0),0))}</b><span>Tags read, 24 h</span></div></div>
+  <section class="card"><h2>Grain by stage</h2><div class="hb">${gv.map(([n,t,c,s])=>`<button class="hbr ${c}" data-act="stage" data-id="${s}"><span>${n}</span><span class="tr"><i style="width:${(t/mx*100).toFixed(1)}%"></i></span><span class="num r">${tt(t)}</span></button>`).join('')}</div><button class="btn w" data-act="go" data-id="flow">${I('flow',18)}Open the flowsheet</button></section>
+  ${od&&od.read?`<section class="card"><h2>Latest ship parcel</h2><p><b>${esc(pl.id)}</b> on ${esc(pl.ship)} to ${esc(pl.dest)}, ${tt(pl.t)}.</p><p class="small">${Math.round(od.rows[0].ts*100)}% from ${esc(od.rows[0].k.split('|')[1])}, ${esc(FARMS[od.rows[0].k[0]].name)}, plus ${od.rows.filter(x=>x.c).length-1} more paddocks, from ${n0(od.read)} tracer reads.</p><button class="btn w" data-act="origin" data-k="parcel" data-id="${pl.id}">${I('search',18)}See paddock origin</button></section>`:''}
+  <section class="card"><h2>Readers</h2><div class="rh">${Object.entries(rs).sort().map(([rd,x])=>`<div><span class="dot ${x.al?x.al.sev:''}"></span><b>${rd}</b><br><span class="small mut">${(x.ok/x.n*100).toFixed(0)}% tags · ${x.rssi??'–'} dBm</span></div>`).join('')}</div></section>
+  <section class="card"><h2>Activity</h2><ul class="feed">${S.log.slice(-8).reverse().map(e=>`<li><time>${fT(e.t)}</time><span>${esc(e.x)}</span></li>`).join('')}</ul></section>
+  <p class="note">Simulation only. Farms, trucks, tags and alerts are sample data.</p>`;
+};
+V.flow=()=>{
+  let z='',h='';
+  for(let s=1;s<=14;s++){const st=ST[s],ls=atStage(s),t=sum(ls,s>=7?'net':'t');
+    if(st.z!==z){z=st.z;h+=`<div class="zone">${ZN[z]}</div>`;}
+    const rd=S.plan[s],bad=rd&&openAlerts().some(a=>a.where&&a.where.startsWith('Stage '+s+','));
+    const sub=s===12?`${new Set(ls.map(l=>l.parcel)).size} parcels at sea`:s===14?'milled, last 2 days':s===10?`${new Set(ls.map(l=>l.train)).size} train(s) loading or on rail`:plural(ls.length,'load');
+    h+=`<button class="st z-${st.z}${s===14?' last':''}" data-act="stage" data-id="${s}"><span class="ln"><span class="n">${s}</span></span><span><b>${st.sh}</b><small>${sub}${s===2?' · 1 tracer per 10 t':''}</small>${rd?`<span class="rf${bad?' bad':''}${S.pulse[s]?' live':''}">${I('rfid',14)}RD-${String(s).padStart(2,'0')}</span>`:''}</span><span class="t">${tt(t)}</span></button>`;}
+  return`<h1>Process flowsheet</h1><p class="sub">14 stages, readers at ${Object.keys(S.plan).filter(k=>S.plan[k]).join(', ')}. Tap a stage for detail and actions.</p>${h}<p class="note">${I('rfid',14)} RFID reader, pulses on each read. Red means an open alert at that stage.</p>`;
+};
+V.alerts=()=>{
+  const f=S.ui.af,list=S.alerts.filter(a=>f==='open'?a.status!=='resolved':a.status==='resolved').sort((a,b)=>f==='open'?(sevOrder[a.sev]-sevOrder[b.sev]||b.t-a.t):(b.resolved.t-a.resolved.t));
+  return`<h1>Alerts</h1><p class="sub">Raised automatically when reads break a rule. Each one comes with next steps and a resolution.</p>
+  <div class="seg" role="group"><button data-act="af" data-id="open" aria-pressed="${f==='open'}">Open (${openAlerts().length})</button><button data-act="af" data-id="resolved" aria-pressed="${f==='resolved'}">Resolved (${S.alerts.length-openAlerts().length})</button></div>
+  <section class="card" style="padding-top:2px;padding-bottom:2px">${list.slice(0,40).map(a=>`<button class="row-b" data-act="openAlert" data-id="${a.id}"><span class="ic ${a.sev}">${I(a.sev==='info'?'info':'alert')}</span><span><b>${esc(a.title)}</b><small>${a.id} · ${esc(a.where)} · ${f==='open'?ago(a.t):'resolved '+ago(a.resolved.t)}</small></span>${f==='open'?`<span class="pill p-${a.sev}">${a.status==='ack'?'Acknowledged':SEVN[a.sev]}</span>`:`<span class="pill">Resolved</span>`}</button>`).join('')||`<div class="empty" style="margin:12px 0">${f==='open'?'No open alerts.':'Nothing resolved yet.'}</div>`}</section>
+  <section class="card"><h2>Rules watching the data</h2>${Object.entries(RULES).map(([k,r])=>`<p class="small"><span class="pill p-${r.sev}">${SEVN[r.sev]}</span> <b>${r.n}</b>: ${{reader:`${S.th.miss}+ missed vehicle tags at one reader in 2 h`,offline:'3 passes in a row with nothing read',misplaced:`${S.th.misplaced}+ tracers read in the wrong bunker in 24 h`,doser:'2 loads in a row with no tracers dosed',magazine:`fewer than ${S.th.mag} tracers left in a magazine`,overdue:`truck not at RD-08 ${S.th.overdue} min after the farm gate`}[k]}</p>`).join('')}<button class="btn w" data-act="settings">Change thresholds or inject a fault</button></section>`;
+};
+function alertSheet(id){
+  const a=S.alerts.find(x=>x.id===id);if(!a)return'';const done=a.status==='resolved';
+  return`<div class="grab"></div><div class="shh"><div><span class="pill p-${a.sev}">${SEVN[a.sev]}</span> <span class="small mut">${a.id} · ${fDT(a.t)}</span><h2 style="margin-top:6px">${esc(a.title)}</h2></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  <p class="small mut">${esc(a.where)}${a.owner?` · assigned to ${esc(a.owner)}`:''}</p>
+  <h3>What happened</h3><p>${esc(a.detail)}</p>${a.impact?`<h3>Impact</h3><p>${esc(a.impact)}</p>`:''}
+  ${a.ev.length?`<h3>Evidence</h3><ul class="ev">${a.ev.slice(0,8).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+  ${a.ref.lots?`<p class="small">Loads: ${a.ref.lots.map(x=>tl(x)).join(', ')}</p>`:a.ref.lot?`<p class="small">Load: ${tl(a.ref.lot)}</p>`:''}
+  <h3>Recommended next steps</h3><ul class="steps">${a.steps.map((s,i)=>`<li class="${s.d?'d':''}"><button data-act="step" data-id="${a.id}" data-i="${i}"${done?' disabled':''}><span class="cb">${I('check',16)}</span><span>${esc(s.x)}</span></button></li>`).join('')}</ul>
+  ${done?`<h3>Resolution</h3><p><b>${esc(a.resolved.r)}</b>${a.resolved.note?`. ${esc(a.resolved.note)}`:''}</p><p class="small mut">By ${esc(a.resolved.by)}, ${fDT(a.resolved.t)}</p>`
+   :`<div class="row" style="margin:12px 0">${a.status==='open'?`<button class="btn pri" data-act="ack" data-id="${a.id}">Acknowledge</button>`:''}<select id="asg" aria-label="Assign to" style="width:auto;flex:1">${['Assign to…',...ROLES].map((r,i)=>`<option value="${i?esc(r):''}"${a.owner===r?' selected':''}>${esc(r)}</option>`).join('')}</select></div>
+  <h3>Resolve</h3>${a.res.map((r,i)=>`<button class="opt" data-act="pickRes" data-id="${a.id}" data-i="${i}" aria-pressed="${S.ui.res===i}">${esc(r)}</button>`).join('')}
+  <label for="rnote">Note (optional)</label><textarea id="rnote" placeholder="What was found and done"></textarea>
+  <button class="btn gold w" style="margin-top:10px" data-act="resolve" data-id="${a.id}">Resolve ${a.id}</button>`}
+  <h3>History</h3><ul class="feed">${a.log.slice().reverse().map(e=>`<li><time>${fT(e.t)}</time><span>${esc(e.x)}</span></li>`).join('')}</ul>`;
+}
+function stageSheet(s){
+  const st=ST[s],ls=atStage(s).sort((a,b)=>b.enter-a.enter),rs=readerStats(),rds=Object.keys(rs).filter(k=>k.startsWith('RD-'+String(s).padStart(2,'0')));
+  let act='';
+  if(s===1)act=`<button class="btn gold w" data-act="harvest">${I('combine',18)}Log a harvest load now</button>`;
+  if(s===5)act=`<button class="btn w" data-act="outload"${ls.length?'':' disabled'}>${I('truck',18)}Outload all farm silos now</button>`;
+  if(s===8)act=`<button class="btn gold w" data-act="train"${ls.length<10?' disabled':''}>${I('train',18)}Call a train from the bunkers</button>`;
+  if(s===11)act=`<button class="btn gold w" data-act="ship"${ls.length<20?' disabled':''}>${I('ship',18)}Load a ship parcel</button>`;
+  return`<div class="grab"></div><div class="shh"><div><span class="small mut">Stage ${s} · ${ZN[st.z]}</span><h2>${st.n}</h2></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div><p>${st.d}</p>
+  ${S.plan[s]?(rds.length?rds.map(rd=>`<p class="small"><span class="dot ${rs[rd].al?rs[rd].al.sev:''}"></span><b>${rd}</b>: ${rs[rd].n} passes in 24 h, ${(rs[rd].ok/rs[rd].n*100).toFixed(0)}% vehicle tags read, ${rs[rd].tr} tracers read${rs[rd].rssi!=null?`, average ${rs[rd].rssi} dBm`:''}${rs[rd].fault?`. <span class="pill p-crit">Fault: ${rs[rd].fault==='off'?'not reading':'weak reads'}</span>`:''}</p>`).join(''):'<p class="small">Reader active. No passes yet.</p>'):'<p class="small mut">No reader at this stage. Custody is inferred from the stages either side.</p>'}
+  <button class="sw" role="switch" aria-checked="${!!S.plan[s]}" data-act="plan" data-id="${s}"><span><b>RFID reader at this stage</b><br><span class="small mut">${DEF_PLAN[s]?'Part of the current plan':'Try adding one'}</span></span><span class="k"></span></button>
+  ${act?`<div style="margin-top:12px">${act}</div>`:''}
+  <h3>${plural(ls.length,'load')} here now</h3>${ls.slice(0,8).map(l=>{const e=l.hist.find(h=>h.s===s);return`<div class="dr"><time>${fT(l.enter)}</time><span>${tl(l.id)} · ${esc(l.pad)}<br><span class="small mut">${n1(l.net||l.t)} t${l.grade?' '+l.grade:''}${e&&e.trc?` · ${e.trc.k}/${e.trc.n} tracers`:''}</span></span><span>${howPill(e&&e.how)}</span></div>`;}).join('')||'<div class="empty">Nothing here right now.</div>'}`;
+}
+/* origin */
+const lastRd=max=>{let b=0;for(let s=2;s<=max;s++)if(S.plan[s])b=s;return b;};
+function parcels(){const m={};for(const l of S.lots){if(!l.parcel)continue;const p=m[l.parcel]||(m[l.parcel]={id:l.parcel,ship:l.ship,dest:l.dest,grade:l.grade,t:0,lots:[],t0:l.hist.find(h=>h.s===12).t});p.t+=l.net;p.lots.push(l);}return Object.values(m).sort((a,b)=>b.t0-a.t0);}
+function originData(o){
+  if(!o||!o.id)return null;let lots=[],T=null,rs=0,title='',sub='',part=null;
+  if(o.k==='parcel'){const p=parcels().find(x=>x.id===o.id);if(!p)return null;lots=p.lots;rs=lastRd(12);title='Parcel '+p.id;sub=`${p.ship} to ${p.dest} · ${tt(p.t)} ${p.grade}`;}
+  else if(o.k==='train'){lots=S.lots.filter(l=>l.train===o.id);if(!lots.length)return null;rs=lastRd(10);title='Train '+o.id;sub=`${tt(sum(lots,'net'))} ${lots[0].grade}, left ${fDT(S.trains.find(t=>t.id===o.id).dep)}`;}
+  else if(o.k==='bunker'){lots=atStage(8).filter(l=>l.cell===o.id);if(!lots.length)return null;rs=lastRd(8);title=o.id;sub=`${tt(sum(lots,'net'))} in storage now`;}
+  else if(o.k==='wagon'){T=Object.values(S.tracers).filter(x=>x.wagon===o.id);if(!T.length)return null;const [tr,w]=o.id.split('/');lots=S.lots.filter(l=>l.train===tr&&(l.wagons||[]).some(x=>x.id===w));part=l=>l.wagons.filter(x=>x.id===w).reduce((a,x)=>a+x.t,0);rs=lastRd(10);title='Wagon '+w;sub=`On ${tr}`;}
+  if(!T)T=lots.flatMap(l=>l.tr||[]).map(id=>S.tracers[id]);
+  const total=part?lots.reduce((a,l)=>a+part(l),0):sum(lots,'net'),by={},rec={};let read=0;
+  const rdS=Object.keys(S.plan).map(Number).filter(s=>s<=rs&&s>2).sort((a,b)=>b-a);let fb=0;
+  for(const x of T){const hit=rdS.find(s=>x.seen[s]);if(!hit)continue;read++;if(hit!==rs)fb++;const k=x.farm+'|'+x.pad;by[k]=(by[k]||0)+1;}
+  for(const l of lots){const k=l.farm+'|'+l.pad;rec[k]=(rec[k]||0)+(part?part(l):l.net);}
+  const rows=[...new Set([...Object.keys(by),...Object.keys(rec)])].map(k=>({k,c:by[k]||0,ts:read?(by[k]||0)/read:0,rs:(rec[k]||0)/total})).sort((a,b)=>b.ts-a.ts||b.rs-a.rs);
+  return{title,sub,total,dosed:T.length,read,rs,fb,rows,diff:rows.reduce((a,r)=>a+Math.abs(r.ts-r.rs),0)/2};
+}
+V.trace=()=>{
+  const m=S.ui.tm;
+  const seg=`<div class="seg" role="group"><button data-act="tm" data-id="parcel" aria-pressed="${m==='parcel'}">Parcel origin</button><button data-act="tm" data-id="paddock" aria-pressed="${m==='paddock'}">Paddock</button><button data-act="tm" data-id="load" aria-pressed="${m==='load'}">Load</button></div>`;
+  if(m==='parcel'){
+    const ps=parcels();if(!S.ui.org||!originData(S.ui.org)){const p=ps.find(x=>x.lots.some(l=>!l.done&&l.stage===12))||ps[0];S.ui.org=p?{k:'parcel',id:p.id}:null;}
+    const d=originData(S.ui.org),cur=S.ui.org?S.ui.org.k+':'+S.ui.org.id:'',o=(k,id,t)=>`<option value="${k}:${esc(id)}"${cur===k+':'+id?' selected':''}>${esc(t)}</option>`;
+    const sel=`<label for="oSel">Parcel, train or bunker</label><select id="oSel"><optgroup label="Ship parcels">${ps.map(p=>o('parcel',p.id,`${p.id} · ${p.ship.replace('MV ','')} · ${n0(p.t)} t ${p.grade}`)).join('')}</optgroup><optgroup label="Trains">${S.trains.slice().reverse().slice(0,10).map(t=>o('train',t.id,`${t.id} · ${t.grade} · ${fD(t.dep)}`)).join('')}</optgroup><optgroup label="Bunkers now">${[...new Set(atStage(8).map(l=>l.cell))].sort().map(c=>o('bunker',c,c)).join('')}</optgroup></select>
+    <form id="wf" class="row" style="flex-wrap:nowrap;align-items:flex-end;margin-top:4px"><div style="flex:1"><label for="wq">Or a wagon number</label><input id="wq" placeholder="GW-3012" autocomplete="off" autocapitalize="characters"></div><button class="btn pri" type="submit">Find</button></form>`;
+    if(!d)return`<h1>Trace</h1>${seg}${sel}<div class="empty" style="margin-top:12px">Pick something to trace.</div>`;
+    const top=d.rows[0],farms=new Set(d.rows.filter(r=>r.c).map(r=>r.k[0])).size,mx=Math.max(...d.rows.map(r=>Math.max(r.ts,r.rs)),.01);
+    return`<h1>${d.read?`${esc(d.title)}: ${plural(d.rows.filter(r=>r.c).length,'paddock')}, ${plural(farms,'farm')}`:esc(d.title)}</h1><p class="sub">${esc(d.sub)}</p>${seg}${sel}
+    <section class="card" style="margin-top:12px"><h2>Paddock mix</h2>${d.rows.map(r=>`<div class="org"><span><b>${esc(r.k.split('|')[1])}</b><br><span class="small mut">${esc(FARMS[r.k[0]].name)}</span></span><span class="v"><b>${Math.round(r.ts*100)}%</b><br><span class="small mut">≈ ${tt(r.ts*d.total)} · ${r.c} tracers</span></span><span class="ob" role="img" aria-label="${Math.round(r.ts*100)}% by tracers, ${Math.round(r.rs*100)}% by records"><i style="width:${(r.ts/mx*100).toFixed(1)}%"></i><s style="left:${(r.rs/mx*100).toFixed(1)}%"></s></span></div>`).join('')}
+    <p class="small mut" style="margin-top:8px">Bar: share by tracers read. Black mark: share by load records alone.</p></section>
+    <section class="card"><h2>How we know</h2><p class="small">${n0(d.dosed)} tracers went into this grain at the chaser bins (1 per 10 t). ${n0(d.read)} were read (${d.dosed?(d.read/d.dosed*100).toFixed(1):0}%) at RD-${String(d.rs).padStart(2,'0')}, the last reader before this point${d.fb?`, or at an earlier reader for ${n0(d.fb)} that RD-${String(d.rs).padStart(2,'0')} missed`:''}.${d.rs<12&&S.ui.org.k==='parcel'?' Rail to port and ship loading are linked by train and parcel records.':''}</p>
+    <p class="small">${d.diff<.03?`Tracers and records agree within ${Math.max(1,Math.round(d.diff*100))}%, which backs up the records.`:`Tracers put ${Math.round(d.diff*100)}% of this grain against different paddocks than records alone, because grain blends in storage.`}</p>
+    <button class="btn w" data-act="shareOrigin">${I('share',18)}Share this report</button></section>`;
+  }
+  if(m==='paddock'){
+    const [f,p]=S.ui.opad.split('|'),LM=new Map(S.lots.map(l=>[l.id,l])),T=Object.values(S.tracers).filter(x=>x.farm===f&&x.pad===p),g={};
+    for(const x of T){const l=LM.get(x.lot);let b,ref=null;
+      if(x.rec){b=`Milled in ${l.dest.split(',')[0]} · ${l.parcel}`;ref=['parcel',l.parcel];}
+      else{const s=l.stage;if(s<=5)b='Still on farm';else if(s<=7)b='Trucked to Dalby rail head';else if(s<=9){b=`${l.cell||'Blending silos'}`;if(s===8)ref=['bunker',l.cell];}else if(s===10){b=`On train ${l.train}`;ref=['train',l.train];}else if(s===11)b=`Port of Brisbane, ${l.dome}`;else if(s===12){b=`At sea · ${l.parcel} to ${l.dest.split(',')[0]}`;ref=['parcel',l.parcel];}else{b=`Unloading at ${l.dest.split(',')[0]}`;ref=['parcel',l.parcel];}}
+      (g[b]||(g[b]={n:0,ref})).n++;}
+    const rows=Object.entries(g).sort((a,b)=>b[1].n-a[1].n),mx=Math.max(...rows.map(r=>r[1].n),1);
+    return`<h1>${esc(p)}: ${tt(T.length*10)} so far, in ${plural(rows.length,'place')}</h1><p class="sub">${esc(FARMS[f].name)}. Every tracer registered to this paddock, by where its grain is now. One tracer is about 10 t.</p>${seg}
+    <label for="oPad">Paddock</label><select id="oPad">${Object.entries(FARMS).flatMap(([k,F])=>F.pads.map(x=>`<option value="${k}|${esc(x)}"${S.ui.opad===k+'|'+x?' selected':''}>${esc(x)}, ${esc(F.name)}</option>`)).join('')}</select>
+    <section class="card" style="margin-top:12px">${rows.map(([b,v])=>`<div class="org"><span><b>${esc(b)}</b>${v.ref?`<br><button class="lnk small" data-act="origin" data-k="${v.ref[0]}" data-id="${esc(v.ref[1])}">Paddock mix</button>`:''}</span><span class="v"><b>≈ ${tt(v.n*10)}</b><br><span class="small mut">${v.n} tracers</span></span><span class="ob sea"><i style="width:${(v.n/mx*100).toFixed(1)}%"></i></span></div>`).join('')||'<div class="empty">Nothing harvested from this paddock yet.</div>'}</section>`;
+  }
+  const q=S.ui.trace||'',l=lot(q)||(()=>{const x=Object.values(S.tracers).find(t=>t.id===q.toUpperCase()||t.eng===q);return x?lot(x.lot):null;})();
+  const picks=[['Reached the plate',S.lots.find(x=>x.stage===14)],['In a bunker',S.lots.find(x=>!x.done&&x.stage===8)],['Newest',S.lots.at(-1)]].filter(x=>x[1]);
+  return`<h1>Trace a load</h1><p class="sub">By load ID, tracer ID or engraved number.</p>${seg}
+  <form id="tf" class="row" style="flex-wrap:nowrap;align-items:flex-end"><div style="flex:1"><label for="tq">Load or tracer</label><input id="tq" value="${esc(q)}" placeholder="LD-23001 or TC-00010" autocomplete="off" autocapitalize="characters"></div><button class="btn pri" type="submit">Trace</button></form>
+  <div class="chips" style="margin-top:8px">${picks.map(([n,x])=>`<button class="chip" data-act="traceLoad" data-id="${x.id}">${n}</button>`).join('')}</div>${l?loadDetail(l):q?'<div class="empty">No load or tracer with that ID.</div>':''}`;
+};
+function loadDetail(l){
+  const F=FARMS[l.farm],h=l.hist,ok=h.filter(e=>['rfid','logged','tracer'].includes(e.how)).length;
+  const T=(l.tr||[]).map(id=>S.tracers[id]),foreign=T.filter(x=>x.pad!==l.pad).length;
+  return`<section class="card" style="margin-top:12px"><h2>${l.id}</h2><p>${esc(F.name)}, ${esc(l.pad)} · ${l.grade||'not graded yet'} · ${n2(l.net||l.t)} t</p><p class="small">${l.lost?`<span class="pill p-crit">${esc(l.lost)}</span>`:`Now at stage ${l.done?'14 (consumed)':l.stage+', '+ST[l.stage].sh}`}. ${Math.round(ok/h.length*100)}% of ${h.length} stages passed are confirmed by a read or record.</p>
+  ${T.length?`<h3>${plural(T.length,'tracer')} in this load</h3>${foreign?`<p class="small">${foreign} came from other paddocks: grain blended in storage and the tracers moved with it.</p>`:''}${T.map(x=>`<div class="dr"><span class="mut">${I('tracer',18)}</span><span><b>${x.id}</b> · engraved ${x.eng}<br><span class="epc">${x.epc}</span><br><span class="small mut">${esc(x.pad)}, ${esc(FARMS[x.farm].name)}</span></span><span class="small r">${Object.keys(x.seen).map(s=>'RD-'+String(s).padStart(2,'0')).join('<br>')}</span></div>`).join('')}`:'<p class="small"><span class="pill p-crit">No tracers</span> The doser did not dose this load.</p>'}
+  <h3>All 14 stages</h3><ol class="tl">${ST.slice(1).map((st,i)=>{const s=i+1,e=h.find(x=>x.s===s);if(!e)return`<li class="fut"><span class="n">${s}</span><span>${st.sh}</span></li>`;
+    return`<li><span class="n">${s}</span><span><b>${st.sh}</b> ${howPill(e.how)}<br><span class="small mut">${fDT(e.t)}</span><br>${esc(e.x)}${e.read?`<div class="x">${e.read.rd}: ${e.read.tags.map(t=>esc(t.name)).join(', ')||'vehicle tag missed'}${e.trc?` · ${e.trc.k} of ${e.trc.n} tracers`:''} · ${e.read.rssi} dBm</div>`:''}</span></li>`;}).join('')}</ol></section>`;
+}
+V.data=()=>{
+  const t=S.ui.dt,q=(S.ui.q||'').trim().toLowerCase();let rows=[],csv=[];
+  if(t==='reads'){for(const r of S.reads.slice(-160).reverse()){for(const tg of r.tags)rows.push([r.t,r.rd,'Vehicle',tg.name,tg.epc,r.rssi,r.ant,r.lot]);for(const id of r.trs||[]){const x=S.tracers[id];rows.push([r.t,r.rd,'Tracer',`${id} (${x.pad})`,x.epc,r.rssi+(parseInt(id.slice(3),10)%7)-3,r.ant,r.lot]);}}
+    csv=[['time','reader','tag type','tag','epc','rssi_dbm','antenna','load'],...rows.map(r=>[new Date(r[0]).toISOString(),r[1],r[2],r[3],r[4],r[5],r[6],r[7]])];}
+  else if(t==='loads'){rows=S.lots.slice(-200).reverse().map(l=>[l.hist[0].t,l.id,FARMS[l.farm].name,l.pad,l.grade||'',n2(l.net||l.t),l.done?'done':l.stage,(l.tr||[]).length]);csv=[['harvested','load','farm','paddock','grade','tonnes','stage','tracers'],...rows.map(r=>[new Date(r[0]).toISOString(),...r.slice(1)])];}
+  else if(t==='tracers'){rows=Object.values(S.tracers).slice(-250).reverse().map(x=>{const ks=Object.keys(x.seen),ls=ks.length?ks[ks.length-1]:null;return[x.ins,x.id,x.eng,x.pad,FARMS[x.farm].name,ls?'RD-'+String(ls).padStart(2,'0'):'',x.rec?'Recovered':'In grain',x.epc];});csv=[['dosed','tracer','engraved','paddock','farm','last reader','status','epc'],...rows.map(r=>[new Date(r[0]).toISOString(),...r.slice(1)])];}
+  else{rows=Object.values(S.assets).sort((a,b)=>(b.last||0)-(a.last||0)).map(a=>[a.last||0,a.name,a.type,a.epc,a.reads,a.lastRd]);csv=[['last seen','asset','type','epc','reads','last reader'],...rows.map(r=>[r[0]?new Date(r[0]).toISOString():'',...r.slice(1)])];}
+  if(q){const f=r=>r.slice(1).join(' ').toLowerCase().includes(q);rows=rows.filter(f);csv=[csv[0],...csv.slice(1).filter(r=>r.join(' ').toLowerCase().includes(q))];}
+  window._csv=csv;
+  const item=r=>t==='reads'?`<div class="dr"><time>${fT(r[0])}</time><span><b>${esc(r[3])}</b> <span class="pill ${r[2]==='Tracer'?'p-warn':'p-info'}">${r[2]}</span><br><span class="epc">${r[4]}</span><br><span class="small mut">${r[1]} · ant ${r[6]} · ${tl(r[7])}</span></span><span class="num small">${r[5]} dBm</span></div>`
+    :t==='loads'?`<div class="dr"><time>${fT(r[0])}</time><span>${tl(r[1])} · ${esc(r[3])}<br><span class="small mut">${esc(r[2])} · ${r[7]} tracers</span></span><span class="small r">${r[5]} t ${r[4]}<br>${r[6]==='done'?'done':'stage '+r[6]}</span></div>`
+    :t==='tracers'?`<div class="dr"><time>${fT(r[0])}</time><span><b>${r[1]}</b> · ${r[2]}<br><span class="epc">${r[7]}</span><br><span class="small mut">${esc(r[3])}, ${esc(r[4])}</span></span><span class="small r">${r[5]||'–'}<br>${r[6]}</span></div>`
+    :`<div class="dr"><time>${r[0]?fT(r[0]):'–'}</time><span><b>${esc(r[1])}</b><br><span class="epc">${r[3]}</span><br><span class="small mut">${esc(r[2])}</span></span><span class="small r">${n0(r[4])} reads<br>${r[5]||''}</span></div>`;
+  return`<h1>Raw data</h1><p class="sub">Every tag read, load, tracer and tagged asset the simulation has produced.</p>
+  <div class="seg" role="group">${[['reads','Tag reads'],['loads','Loads'],['tracers','Tracers'],['assets','Assets']].map(([k,n])=>`<button data-act="dt" data-id="${k}" aria-pressed="${t===k}">${n}</button>`).join('')}</div>
+  <div class="row" style="flex-wrap:nowrap;margin-bottom:10px"><input id="dq" type="search" placeholder="Filter: reader, load, paddock, EPC…" value="${esc(S.ui.q)}" aria-label="Filter"><button class="btn" data-act="csv" aria-label="Share as CSV">${I('share',18)}CSV</button></div>
+  <p class="small mut">${n0(rows.length)} rows${rows.length>120?', showing the latest 120':''}</p>
+  <section class="card" style="padding-top:2px;padding-bottom:2px">${rows.slice(0,120).map(item).join('')||'<div class="empty" style="margin:12px 0">No rows match.</div>'}</section>`;
+};
+function settingsSheet(){
+  const rdList=['RD-06-A','RD-06-B','RD-06-C','RD-08','RD-10'];
+  return`<div class="shh"><h2 style="margin:6px 0 0">Settings</h2><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  <h3>Simulation</h3><div class="seg" role="group" aria-label="Speed">${[[1,'1 min/s'],[5,'5 min/s'],[15,'15 min/s'],[60,'1 h/s']].map(([v,n])=>`<button data-act="speed" data-id="${v}" aria-pressed="${S.speed===v}">${n}</button>`).join('')}</div>
+  <button class="sw" role="switch" aria-checked="${S.auto}" data-act="auto"><span><b>Autopilot</b><br><span class="small mut">Call trains and load ships automatically</span></span><span class="k"></span></button>
+  <button class="sw" role="switch" aria-checked="${S.random}" data-act="random"><span><b>Random faults</b><br><span class="small mut">About one fault every 9 simulated hours</span></span><span class="k"></span></button>
+  <div class="row" style="margin-top:10px"><button class="btn" data-act="adv" data-id="60">+1 hour</button><button class="btn" data-act="adv" data-id="1440">+1 day</button></div>
+  <h3>Inject a fault</h3><p class="small mut">The clock jumps ahead until the rule fires, then opens the alert.</p>
+  <div style="display:grid;gap:8px"><button class="btn" data-act="inj" data-f="misroute">Truck tips into the wrong bunker</button><button class="btn" data-act="inj" data-f="weak" data-arg="RD-08">RD-08 antenna fault</button><button class="btn" data-act="inj" data-f="off" data-arg="RD-10">RD-10 stops reading</button><button class="btn" data-act="inj" data-f="doser" data-arg="CB-1">Tracer doser jams on CB-1</button><button class="btn" data-act="inj" data-f="stuck">A truck goes missing</button><button class="btn" data-act="inj" data-f="mag" data-arg="CB-2">CB-2 magazine nearly empty</button></div>
+  <h3>Alert thresholds</h3>
+  <label for="th_misplaced">Misplaced tracers in 24 h before a segregation alert</label><input id="th_misplaced" type="number" inputmode="numeric" min="1" max="50" value="${S.th.misplaced}">
+  <label for="th_miss">Missed vehicle tags in 2 h at one reader</label><input id="th_miss" type="number" inputmode="numeric" min="1" max="20" value="${S.th.miss}">
+  <label for="th_mag">Magazine low below (tracers)</label><input id="th_mag" type="number" inputmode="numeric" min="5" max="500" value="${S.th.mag}">
+  <label for="th_overdue">Truck overdue after (minutes)</label><input id="th_overdue" type="number" inputmode="numeric" min="30" max="600" value="${S.th.overdue}">
+  <h3>Reader plan</h3><p class="small mut">${Object.keys(S.plan).length} of 14 stages have a reader.</p>${ST.slice(1).map((st,i)=>`<button class="sw" role="switch" aria-checked="${!!S.plan[i+1]}" data-act="plan" data-id="${i+1}"><span>${i+1}. ${st.sh}${DEF_PLAN[i+1]?' <span class="small mut">· current</span>':''}</span><span class="k"></span></button>`).join('')}
+  <h3>You are</h3><select id="role" aria-label="Your role">${ROLES.map(r=>`<option${S.role===r?' selected':''}>${esc(r)}</option>`).join('')}</select>
+  <h3>Tracer magazines</h3>${Object.entries(S.mag).map(([k,v])=>`<p class="small">${k}: <b>${v}</b> tracers left</p>`).join('')}
+  <h3>This phone</h3><label for="devname">Name shown in the team log</label><input id="devname" value="${esc(S.device||'')}" maxlength="40">
+  <div style="display:grid;gap:8px;margin-top:10px"><button class="btn" data-act="notifOn">${I('bell',18)}${notifState()==='granted'?'Notifications are on: send a test':'Turn on notifications'}</button>${installEvt?`<button class="btn" data-act="install">${I('home',18)}Install the app on this phone</button>`:''}<button class="btn" data-act="showcase">${I('star',18)}Open the showcase</button></div>
+  <div style="display:grid;gap:8px;margin-top:16px"><button class="btn bad" data-act="reset">Reset demo to the start</button></div>
+  <p class="note">Grain Trace concept demo v0.1. Everything shown is simulated: no real farms, readers or tags are connected. Grade rules, read rates and thresholds are illustrative.</p>`;
+}
+
+/* ---------- render ---------- */
+const TABS=[['home','Home','home'],['flow','Flow','flow'],['alerts','Alerts','bell'],['log','Log','log'],['trace','Trace','search'],['data','Data','data']];
+let sheetKind=null,sheetArg=null;
+function openSheet(kind,arg){sheetKind=kind;sheetArg=arg;S.ui.res=null;const sh=$('sheet');sh.classList.toggle('full',kind==='settings'||kind==='showcase');$('shIn').innerHTML=sheetHTML();sh.classList.add('on');$('shIn').scrollTop=0;}
+function sheetHTML(){return sheetKind==='alert'?alertSheet(sheetArg):sheetKind==='stage'?stageSheet(sheetArg):sheetKind==='settings'?settingsSheet():sheetKind==='showcase'?showcaseSheet():'';}
+function refreshSheet(){const sc=$('shIn').scrollTop;$('shIn').innerHTML=sheetHTML();$('shIn').scrollTop=sc;}
+function closeSheet(){sheetKind=null;$('sheet').classList.remove('on');render(true);}
+function render(force){
+  $('clk').textContent=fT(S.now);$('clkd').textContent=fD(S.now);
+  $('runBtn').innerHTML=I(S.run?'pause':'play',22);$('runBtn').classList.toggle('on',S.run);$('runBtn').setAttribute('aria-label',S.run?'Pause simulation':'Run simulation');
+  if(typeof netStrip==='function'&&OUT)netStrip();
+  $('mode').textContent=S.run?`Simulation running · ${S.speed>=60?S.speed/60+' h':S.speed+' min'}/s`:'Simulation paused';
+  const oa=openAlerts().length;
+  $('tabs').innerHTML=TABS.map(([k,n,ic])=>`<button class="tab" data-act="go" data-id="${k}"${S.ui.view===k?' aria-current="page"':''}><span class="pi">${I(ic,22)}</span>${n}${k==='alerts'&&oa?`<span class="bd">${oa}</span>`:''}</button>`).join('');
+  const ae=document.activeElement,busy=ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
+  if(!force&&(busy||ptr))return;
+  if(!sheetKind||force)$('view').innerHTML=V[S.ui.view]();
+  S.pulse={};
+}
+let ptr=false;
+function go(v){if(v!==S.ui.view){hist.push(S.ui.view);if(hist.length>20)hist.shift();}S.ui.view=v;render(true);$('view').scrollTop=0;}
+function afterEvent(){if(S.fresh){const a=S.alerts.find(x=>x.id===S.fresh);S.fresh=null;if(a){banner(a);sysNotify(a);}}}
+const A={
+  run(){S.run=!S.run;render(true);},
+  settings(){openSheet('settings');},
+  close(){closeSheet();},
+  go(d){if(sheetKind)closeSheet();go(d.id);},
+  stage(d){openSheet('stage',+d.id);},
+  openAlert(d){openSheet('alert',d.id);},
+  af(d){S.ui.af=d.id;render(true);},
+  step(d){const a=S.alerts.find(x=>x.id===d.id),s=a.steps[+d.i];s.d=s.d?0:1;if(s.d)a.log.push({t:S.now,x:`${S.role} ticked: ${s.x}`});refreshSheet();},
+  ack(d){const a=S.alerts.find(x=>x.id===d.id);a.status='ack';a.log.push({t:S.now,x:`Acknowledged by ${S.role}`});refreshSheet();render(true);toast(`${a.id} acknowledged`);},
+  pickRes(d){S.ui.res=+d.i;refreshSheet();},
+  resolve(d){const a=S.alerts.find(x=>x.id===d.id);if(S.ui.res==null){toast('Pick a resolution first');return;}const nt=($('rnote')||{}).value||'';closeAlert(a,S.ui.res,nt.trim());S.ui.res=null;refreshSheet();render(true);toast(`${a.id} resolved`);},
+  plan(d){const s=+d.id;if(S.plan[s])delete S.plan[s];else S.plan[s]=true;refreshSheet();render(true);toast(S.plan[s]?`Reader added at stage ${s}`:`Reader removed at stage ${s}`);},
+  harvest(){const l=newLot();toast(`${l.id} logged by ${l.header}`);afterEvent();refreshSheet();render(true);},
+  outload(){atStage(5).forEach(l=>enter(l,6));afterEvent();refreshSheet();render(true);toast('Farm silos outloaded');},
+  train(){const t=callTrain(10);toast(t?`${t.id}: ${t.n} loads of ${t.grade}`:'No bunker can make a train (check open segregation alerts)');refreshSheet();render(true);},
+  ship(){const p=callShip(20);toast(p?`${p.pc}: ${tt(p.t)} onto ${p.ship}`:'Not enough of one grade');refreshSheet();render(true);},
+  traceLoad(d){if(sheetKind){sheetKind=null;$('sheet').classList.remove('on');}S.ui.tm='load';S.ui.trace=d.id;go('trace');},
+  origin(d){S.ui.tm='parcel';S.ui.org={k:d.k,id:d.id};go('trace');},
+  tm(d){S.ui.tm=d.id;render(true);},
+  dt(d){S.ui.dt=d.id;S.ui.q='';render(true);},
+  csv(){const c=window._csv||[];share('Grain Trace '+S.ui.dt+' export',c.map(r=>r.map(v=>{const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\n'));},
+  shareOrigin(){const d=originData(S.ui.org);if(!d)return;share(d.title+' paddock origin',`${d.title} (${d.sub})\nPaddock mix from ${d.read} tracer reads:\n`+d.rows.filter(r=>r.c).map(r=>`- ${r.k.split('|')[1]}, ${FARMS[r.k[0]].name}: ${Math.round(r.ts*100)}% (about ${n0(r.ts*d.total)} t)`).join('\n')+'\n\nSimulated data from the Grain Trace concept demo.');},
+  speed(d){S.speed=+d.id;refreshSheet();render(true);},
+  auto(){S.auto=!S.auto;refreshSheet();},
+  random(){S.random=!S.random;refreshSheet();},
+  adv(d){advance(+d.id,+d.id>60?5:1);afterEvent();refreshSheet();render(true);toast(`Clock moved forward ${+d.id>=1440?'1 day':'1 hour'}`);},
+  inj(d){const want={misroute:['misplaced'],weak:['reader','offline'],off:['offline','reader'],doser:['doser'],stuck:['overdue'],mag:['magazine']}[d.f],n0a=S.alerts.length,rnd0=S.random;S.random=false;inject(d.f,d.arg);if(d.arg==='RD-10')callTrain(10);
+    const t0=S.now,find=()=>S.alerts.find(x=>want.includes(x.rule)&&x.status!=='resolved'&&(x.t>t0||(x.upd||0)>t0||(x.t===t0&&S.alerts.indexOf(x)>=n0a)));let m=0,a=find();while(!a&&m<600){advance(5,5);m+=5;a=find();}S.random=rnd0;S.fresh=null;
+    if(a){sheetKind=null;$('sheet').classList.remove('on');S.ui.view='alerts';render(true);openSheet('alert',a.id);toast(`Fault injected. ${a.id} raised after ${m} simulated minutes`);}else{refreshSheet();render(true);toast('Fault injected. The alert will fire when the next load reaches the reader.');}},
+  reset(){$('view').innerHTML='<p class="sub">Rebuilding sample history…</p>';sheetKind=null;$('sheet').classList.remove('on');setTimeout(()=>{seed();save();hist.length=0;render(true);toast('Demo reset');},30);}
+};
+/* ---------- field log, offline sync, notifications, showcase ---------- */
+let OUT=[],TEAM=[],teamAt=0,SRV='unknown',syncing=false,installEvt=null,DRAFT_PHOTO=null,DRAFT_THUMB=null,swReg=null;
+const KINDS=['Field check','Equipment fault','Tracer refill','Safety','Photo record'];
+const API=location.protocol.startsWith('http')&&!location.hostname.endsWith('claudeusercontent.com')?'/api':null;
+const isOnline=()=>navigator.onLine&&!S.ui.simOff;
+const rT=ms=>new Date(ms).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const gapTxt=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':m<1440?Math.round(m/60*10)/10+' h':Math.round(m/1440*10)/10+' days';};
+const rDT=ms=>new Date(ms).toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(',','');
+function netStrip(){
+  const n=$('net'),q=OUT.filter(x=>x.status!=='synced').length,on=isOnline();
+  if(!on){n.className='on';n.innerHTML=`${I('wifioff',18)}<span>No signal${S.ui.simOff?' (simulated)':''}. ${q?plural(q,'log')+' saved on this phone':'Logs save on this phone'}</span>${S.ui.simOff?'<button data-act="simOff">Restore signal</button>':''}`;}
+  else if(q){n.className='on';n.innerHTML=`${I('cloud',18)}<span>${syncing?'Syncing '+plural(q,'log')+'…':plural(q,'log')+' waiting to sync'}</span>${syncing?'':'<button data-act="sync">Sync now</button>'}`;}
+  else n.className='';
+}
+async function api(method,body){
+  if(!API)throw new Error('preview');
+  const r=await fetch(API+'/logs',{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  if(r.status===503){SRV='nostorage';throw new Error('nostorage');}
+  if(!r.ok)throw new Error('http '+r.status);
+  SRV='ok';return r.json();
+}
+async function syncNow(){
+  if(syncing||!isOnline())return;const q=OUT.filter(x=>x.status!=='synced').sort((a,b)=>a.loggedAt-b.loggedAt);if(!q.length)return;
+  syncing=true;netStrip();let n=0;
+  for(const x of q){
+    x.status='syncing';refreshLog();
+    try{const j=await api('POST',{id:x.id,kind:x.kind,title:x.title,note:x.note,ref:x.ref,device:x.device,loggedAt:x.loggedAt,offline:x.offline,photo:x.photo||null,alertId:x.alertId||null});
+      x.status='synced';x.syncedAt=Date.now();x.photoUrl=j.photoUrl||null;x.receivedAt=j.receivedAt;delete x.photo;n++;}
+    catch(e){x.status='queued';x.err=e.message;if(!API)SRV='preview';else if(SRV!=='nostorage')SRV='down';}
+    DB.put(x).catch(()=>{});if(x.status!=='synced'){break;}
+  }
+  syncing=false;netStrip();refreshLog();
+  if(n){toast(`${plural(n,'log')} synced to the team log`);fetchTeam();}
+}
+async function fetchTeam(){
+  if(!isOnline())return;try{const j=await api('GET');TEAM=j.items||[];teamAt=Date.now();}catch(e){if(!API)SRV='preview';else if(SRV!=='nostorage')SRV='down';}
+  refreshLog();
+}
+function refreshLog(){if(S.ui.view==='log'&&!sheetKind){const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&$('view').contains(ae)){const box=$('logLists');if(box)box.innerHTML=logLists();}else{const sc=$('view').scrollTop;$('view').innerHTML=V.log();$('view').scrollTop=sc;}}netStrip();}
+const stPill=x=>x.status==='synced'?`<span class="pill p-ok">Synced ${rT(x.syncedAt)}</span>`:x.status==='syncing'?'<span class="pill p-info">Syncing…</span>':`<span class="pill p-warn">${isOnline()?(SRV==='nostorage'?'Server storage not set up':SRV==='preview'?'Preview: no server':SRV==='down'?'Server unreachable, will retry':'Waiting to sync'):'Waiting for signal'}</span>`;
+function logLists(){
+  const srvMsg=SRV==='preview'?'This preview has no server. On the Vercel site, synced logs from every phone appear here.':SRV==='nostorage'?'The server is up but Vercel Blob storage is not connected yet. See the README.':SRV==='down'?'Can\'t reach the server right now.':!isOnline()?'No signal. The team log updates when you are back online.':teamAt?`Updated ${rT(teamAt)}. Refreshes every 15 seconds.`:'Loading…';
+  return`<section class="card"><h2>On this phone</h2>${OUT.length?OUT.slice(0,30).map(x=>`<div class="lg"><span class="th">${x.thumb?`<img src="${x.thumb}" alt="Photo for ${esc(x.title)}">`:I(x.kind==='Equipment fault'?'alert':'log',22)}</span><span><b>${esc(x.title)}</b> ${stPill(x)}<small>Logged ${rDT(x.loggedAt)}${x.offline?' with no signal':''}${x.alertId?` · raised ${esc(x.alertId)}`:''}</small>${x.note?`<p>${esc(x.note)}</p>`:''}</span></div>`).join(''):'<div class="empty">Nothing logged yet. Try one above.</div>'}</section>
+  <section class="card"><h2>Team log</h2><p class="small mut">${esc(srvMsg)}</p>${TEAM.length?TEAM.map(x=>`<div class="lg"><span class="th">${x.photoUrl?`<img src="${esc(x.photoUrl)}" alt="Photo for ${esc(x.title)}" loading="lazy">`:I('log',22)}</span><span><b>${esc(x.title)}</b><small>${esc(x.device||'')} · logged ${rDT(x.loggedAt)}${x.offline?' with no signal':''}<br>Reached the server ${rT(x.receivedAt)}${x.loggedAt&&x.receivedAt-x.loggedAt>90000?`, ${gapTxt(x.receivedAt-x.loggedAt)} later`:''}</small>${x.note?`<p>${esc(x.note)}</p>`:''}</span></div>`).join(''):''}</section>`;
+}
+V.log=()=>{
+  const d=S.ui.draft||(S.ui.draft={kind:'Field check',ref:'',note:''}),on=isOnline(),q=OUT.filter(x=>x.status!=='synced').length;
+  return`<h1>Field log</h1><p class="sub">Log what you see, with a photo. With no signal it saves on the phone and syncs by itself when you're back in range.</p>
+  <section class="card" style="display:flex;gap:10px;align-items:center;background:${on?'var(--seas)':'var(--golds)'};border:0">${I(on?'wifi':'wifioff',24)}<span style="flex:1"><b>${on?'Online':'No signal'}</b><br><span class="small">${q?plural(q,'log')+' waiting to sync':'Everything is synced'}</span></span>${on&&q?'<button class="btn" data-act="sync">Sync now</button>':''}</section>
+  <button class="sw" role="switch" aria-checked="${!!S.ui.simOff}" data-act="simOff"><span><b>Simulate no signal</b><br><span class="small mut">For demos: acts like a paddock with no coverage. Flight mode works too.</span></span><span class="k"></span></button>
+  <section class="card" style="margin-top:12px"><h2>New log</h2><div class="chips">${KINDS.map(k=>`<button class="chip" data-act="kind" data-id="${k}" aria-pressed="${d.kind===k}">${k}</button>`).join('')}</div>
+  <label for="lref">Load, paddock or equipment</label><input id="lref" value="${esc(d.ref)}" placeholder="e.g. RD-08, CB-2 doser, Paddock 7" maxlength="60">
+  <label for="lnote">What did you see or do?</label><textarea id="lnote" maxlength="1000" placeholder="e.g. Antenna cable loose on the stacker">${esc(d.note)}</textarea>
+  ${DRAFT_PHOTO?`<div class="pv"><img src="${DRAFT_PHOTO}" alt="Photo to attach"><button class="x" data-act="dropPhoto" aria-label="Remove photo">${I('close')}</button></div>`:`<button class="btn w" style="margin-top:10px" data-act="photo">${I('camera',18)}Take or attach a photo</button>`}
+  ${d.kind==='Equipment fault'?'<p class="small" style="margin-top:8px">Equipment faults also raise an alert and a notification for the site team.</p>':''}
+  <button class="btn gold w" style="margin-top:10px" data-act="saveLog">${I('check',18)}Save log</button></section>
+  <div id="logLists">${logLists()}</div>`;
+};
+async function readPhoto(file){
+  const url=URL.createObjectURL(file);
+  try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+    const fit=(m)=>{const k=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;};
+    DRAFT_PHOTO=fit(1280).toDataURL('image/jpeg',.72);DRAFT_THUMB=fit(200).toDataURL('image/jpeg',.6);}
+  finally{URL.revokeObjectURL(url);}
+}
+function notifState(){return typeof Notification==='undefined'?'unsupported':Notification.permission;}
+async function sysNotify(a,force){
+  if(notifState()!=='granted')return;
+  if(!force&&!document.hidden&&a.sev==='info')return;
+  const title=`${SEVN[a.sev]} · ${a.id}`,opt={body:a.title,tag:a.id,icon:'/icons/icon-192.png',badge:'/icons/badge-96.png',data:{url:'/?alert='+a.id},requireInteraction:a.sev==='crit',vibrate:[200,100,200]};
+  try{if(swReg){await swReg.showNotification(title,opt);return;}new Notification(title,opt);}catch(e){}
+}
+function initPWA(){
+  if('serviceWorker' in navigator&&API){navigator.serviceWorker.register('/sw.js').then(r=>{swReg=r;}).catch(()=>{});
+    navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-alert'&&S.alerts.some(a=>a.id===e.data.id))openSheet('alert',e.data.id);});}
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;});
+  window.addEventListener('online',()=>{netStrip();if(isOnline()){const q=OUT.filter(x=>x.status!=='synced').length;if(q)toast(`Signal back. Syncing ${plural(q,'log')}…`);syncNow();fetchTeam();}});
+  window.addEventListener('offline',()=>{netStrip();refreshLog();toast('No signal. New logs will save on this phone.');});
+  setInterval(()=>{if(!document.hidden&&isOnline()&&(S.ui.view==='log'))fetchTeam();if(isOnline()&&OUT.some(x=>x.status==='queued'))syncNow();},15000);
+}
+function showcaseSheet(){
+  const nt=notifState(),UC=[
+   ['Log it where it happens','The person who sees it records it on the spot: what, where, when and a photo. No paperwork carried back to the office, no retyping.',
+    ['Open Log and pick <b>Field check</b>','Type the load, paddock or equipment and a short note','Save: it is time-stamped and goes straight to the team log'],[['goLog','Open the field log']]],
+   ['Problems come to you','Rules watch every tag read. A misplaced load or a failing reader is flagged in minutes, with the next steps, instead of turning up at month-end reconciliation.',
+    [nt==='granted'?'Notifications are on':'Turn on notifications for this app','Tap <b>Trigger a fault</b>: a truck tips APW1 grain into the H2 bunker','Within 5 seconds a notification arrives, even if you switch to your home screen. Tap it to see what happened and what to do'],[...(nt==='granted'?[]:[['notifOn','Turn on notifications']]),['demoFault','Trigger a fault']]],
+   ['No signal, no lost data','Paddocks, sidings and silo yards often have no coverage. Logs and photos save on the phone and sync by themselves when signal returns.',
+    ['Turn on flight mode, or tap <b>Simulate no signal</b>','Take a photo of a doser, bin or reader and save it: it shows <b>Waiting for signal</b>','Turn signal back on: it syncs within seconds and appears in the team log with the time it reached the server'],[['demoOffline','Simulate no signal and log a photo']]],
+   ['Everyone sees the same record','The office, the site and the grower look at one shared log instead of phone calls and spreadsheets.',
+    ['Open this site on a second phone or a computer','Log something on this phone','Watch it appear in the other device\'s team log within 15 seconds'],[['copyLink','Copy the site link']]],
+   ['Prove where grain came from','Tracers in every 10 t tie each ship parcel back to its paddocks, so buyers and growers get proof, not estimates.',
+    ['Open Trace','Pick a ship parcel, train or bunker','See the paddock mix from tracer reads, and how it compares with load records'],[['goTrace','Open paddock origin']]]];
+  return`<div class="shh"><div><h2 style="margin:6px 0 0">Showcase</h2><p class="sub" style="margin:4px 0 0">Five things this app does, each one to try in under a minute.</p></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  ${UC.map(([h,b,st,btns],i)=>`<section class="uc"><div class="hd"><span class="no">${i+1}</span><h3>${h}</h3></div><div class="ben"><b>Why it matters:</b> ${b}</div><ol>${st.map(x=>`<li>${x}</li>`).join('')}</ol><div class="row">${btns.map(([a,t],j)=>`<button class="btn${j===btns.length-1?' gold':''}" data-act="${a}">${t}</button>`).join('')}</div></section>`).join('')}
+  ${installEvt?`<button class="btn w" data-act="install">${I('home',18)}Install the app on this phone</button>`:''}
+  <p class="note">Logs, photos and notifications are real. The grain chain, tags and alerts are simulated sample data.</p>`;
+}
+Object.assign(A,{
+  showcase(){openSheet('showcase');},
+  goLog(){closeSheet();go('log');},
+  goTrace(){closeSheet();S.ui.tm='parcel';go('trace');},
+  kind(d){S.ui.draft.kind=d.id;render(true);},
+  photo(){$('photoIn').value='';$('photoIn').click();},
+  dropPhoto(){DRAFT_PHOTO=DRAFT_THUMB=null;render(true);},
+  async saveLog(){
+    const d=S.ui.draft||{kind:'Field check'},ref=(($('lref')||{}).value||'').trim(),note=(($('lnote')||{}).value||'').trim();
+    if(!ref&&!note&&!DRAFT_PHOTO){toast('Add a note, a reference or a photo');return;}
+    const id='LG-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
+    const x={id,kind:d.kind,title:d.kind+(ref?' · '+ref:''),ref,note,device:S.device,loggedAt:Date.now(),offline:!isOnline(),photo:DRAFT_PHOTO,thumb:DRAFT_THUMB,status:'queued'};
+    if(d.kind==='Equipment fault'){const a=raise('field','field:'+id,{device:S.device,ref,title:`Fault reported${ref?': '+ref:''}`,where:'Field log from '+S.device,detail:note||'No note added.',impact:'Reported from the field. Check it before it affects reads or custody.',ev:[`${rDT(x.loggedAt)}: logged on ${S.device}${DRAFT_PHOTO?' with a photo':''}${x.offline?', with no signal':''}`],ref:{log:id}});x.alertId=a.id;}
+    OUT.unshift(x);DB.put(x).catch(()=>{});S.ui.draft={kind:d.kind,ref:'',note:''};DRAFT_PHOTO=DRAFT_THUMB=null;save();
+    render(true);afterEvent();toast(isOnline()?'Saved. Syncing…':'Saved on this phone. It will sync when you have signal.');syncNow();},
+  sync(){if(!isOnline()){toast('No signal yet');return;}syncNow();fetchTeam();},
+  simOff(){S.ui.simOff=!S.ui.simOff;netStrip();if(sheetKind)refreshSheet();render(true);
+    if(S.ui.simOff)toast('No signal (simulated). Logs will wait on this phone.');else{const q=OUT.filter(x=>x.status!=='synced').length;toast(q?`Signal back. Syncing ${plural(q,'log')}…`:'Signal back');syncNow();fetchTeam();}},
+  async notifOn(){
+    if(notifState()==='unsupported'){toast('This browser can\'t show notifications. Install the app or use Chrome.');return;}
+    let p=Notification.permission;if(p==='default'){try{p=await Notification.requestPermission();}catch(e){}}
+    if(p==='granted'){sysNotify({id:'TEST',sev:'info',title:'Notifications are working. Alerts will appear like this.'},true);toast('Notifications on');}
+    else toast('Notifications are blocked. Allow them in the browser or app settings.');
+    if(sheetKind)refreshSheet();},
+  demoFault(){closeSheet();toast('Fault coming in 5 seconds. Switch to your home screen to see the notification.');
+    setTimeout(()=>{inject('misroute');let m=0,a=null;const t0=S.now;while(!a&&m<600){advance(5,5);m+=5;a=S.alerts.find(x=>x.rule==='misplaced'&&x.status!=='resolved'&&(x.t>t0||(x.upd||0)>t0));}
+      S.fresh=null;render(true);if(a){banner(a);sysNotify(a,true);}},5000);},
+  demoOffline(){S.ui.simOff=true;S.ui.draft={kind:'Photo record',ref:'CB-2 doser',note:'Photo taken with no signal'};closeSheet();go('log');netStrip();toast('No signal (simulated). Now take a photo and save.');},
+  async copyLink(){const u=location.origin+'/';try{await navigator.clipboard.writeText(u);toast('Link copied: '+u);}catch(e){share('Grain Trace',u);}},
+  async install(){if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice;}catch(e){}installEvt=null;if(sheetKind)refreshSheet();}
+});
+document.addEventListener('change',async e=>{if(e.target.id!=='photoIn')return;const f=e.target.files&&e.target.files[0];if(!f)return;try{await readPhoto(f);}catch(err){toast('Could not read that photo');}if(S.ui.view!=='log')go('log');else render(true);});
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(b&&!b.disabled&&A[b.dataset.act]){e.preventDefault();A[b.dataset.act]({...b.dataset});return;}
+  if(e.target===$('sheet'))closeSheet();
+  const bn=e.target.closest('#ban');if(bn){bn.classList.remove('on');openSheet('alert',bn.dataset.id);}
+});
+document.addEventListener('submit',e=>{e.preventDefault();
+  if(e.target.id==='tf'){S.ui.trace=$('tq').value.trim().toUpperCase();render(true);}
+  if(e.target.id==='wf'){const q=$('wq').value.trim().toUpperCase(),hits=Object.values(S.tracers).filter(x=>x.wagon&&x.wagon.endsWith('/'+q));
+    if(hits.length){S.ui.org={k:'wagon',id:hits.sort((a,b)=>(b.seen[10]||0)-(a.seen[10]||0))[0].wagon};render(true);}else toast('No wagon with that number');}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='oSel'){const i=t.value.indexOf(':');S.ui.org={k:t.value.slice(0,i),id:t.value.slice(i+1)};render(true);}
+  else if(t.id==='oPad'){S.ui.opad=t.value;render(true);}
+  else if(t.id==='role'){S.role=t.value;toast('Actions will be logged as '+t.value);}
+  else if(t.id==='devname'){S.device=t.value.trim().slice(0,40)||S.device;save();toast('Name saved');}
+  else if(t.id==='asg'){const a=S.alerts.find(x=>x.id===sheetArg);if(a&&t.value){a.owner=t.value;a.log.push({t:S.now,x:`Assigned to ${t.value} by ${S.role}`});if(a.status==='open')a.status='ack';refreshSheet();toast(`${a.id} assigned to ${t.value}`);}}
+  else if(t.id&&t.id.startsWith('th_')){const v=Math.round(+t.value);if(v>0){S.th[t.id.slice(3)]=v;toast('Threshold saved');}}});
+document.addEventListener('input',e=>{if(e.target.id==='lref'||e.target.id==='lnote'){S.ui.draft=S.ui.draft||{};S.ui.draft[e.target.id==='lref'?'ref':'note']=e.target.value;return;}if(e.target.id==='dq'){S.ui.q=e.target.value;clearTimeout(window._dq);window._dq=setTimeout(()=>{const p=e.target.selectionStart;render(true);const n=$('dq');if(n){n.focus();try{n.setSelectionRange(p,p);}catch(x){}}},250);}});
+document.addEventListener('pointerdown',()=>{ptr=true;});
+document.addEventListener('pointerup',()=>{setTimeout(()=>{ptr=false;},0);});
+document.addEventListener('pointercancel',()=>{ptr=false;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKind)closeSheet();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+setInterval(()=>{if(!S||!S.run)return;advance(S.speed,S.speed>=60?5:1);render();afterEvent();},1000);
+setInterval(()=>{if(S)save();},20000);
+const start=async()=>{const l=await loadAsync();if(l){S=l;S.run=false;}else seed();
+  if(!S.device)S.device='Phone '+Math.random().toString(36).slice(2,5).toUpperCase();
+  try{OUT=((await DB.all())||[]).sort((a,b)=>b.loggedAt-a.loggedAt);}catch(e){OUT=[];}
+  render(true);netStrip();initPWA();
+  const qa=new URLSearchParams(location.search).get('alert');if(qa&&S.alerts.some(a=>a.id===qa))openSheet('alert',qa);
+  else if(!S.ui.seenShow){S.ui.seenShow=1;openSheet('showcase');}
+  syncNow();fetchTeam();};
+setTimeout(start,20);
+}
+</script>
+</body>
+</html>
