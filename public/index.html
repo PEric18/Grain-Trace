@@ -45,7 +45,7 @@ button{font:inherit;color:inherit}
 .ib:active{background:#2d3f36}
 .ib.on{background:#e6b23a;color:#1b1404}
 main{overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 28px;-webkit-overflow-scrolling:touch}
-.tabs{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--line);background:var(--bg);padding:4px 4px calc(4px + var(--sab))}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--bg);padding:4px 4px calc(4px + var(--sab))}
 .tab{position:relative;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:56px;justify-content:center;font-size:13px;font-weight:600;color:var(--mut);cursor:pointer;border-radius:12px}
 .tab[aria-current=page]{color:var(--ink)}
 .tab[aria-current=page] .pi{background:var(--golds);color:var(--goldt)}
@@ -98,6 +98,34 @@ p{margin:0 0 8px}
 .hbr.sea .tr i{background:var(--sea)}
 .hbr.site .tr i{background:var(--tant)}
 .hbr.dest .tr i{background:var(--platet)}
+.flow{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto 14px auto 14px auto;column-gap:6px;padding:10px 8px;border-radius:16px;background:var(--panel)}
+.flow .lh{grid-column:1/-1;align-self:center;height:4px;margin:0 10%;border-radius:2px;background:var(--gold)}
+.flow .lh.site,.flow .lv.site{background:var(--tant)}
+.flow .lh.sea{background:linear-gradient(90deg,var(--tant),var(--sea) 40%,var(--sea) 70%,var(--platet))}
+.flow .lv{justify-self:center;width:4px;background:var(--gold)}
+.fs{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px 7px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;min-height:92px}
+.fs:active{transform:scale(.97)}
+.fs .fn{position:absolute;top:4px;left:5px;font:800 13px/1 var(--disp);color:var(--mut)}
+.fs .fi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;margin-top:4px}
+.z-farm .fi{background:var(--golds);color:var(--goldt)}
+.z-site .fi{background:var(--tan);color:var(--tant)}
+.z-port .fi{background:var(--seas);color:var(--sea)}
+.z-dest .fi{background:var(--plate);color:var(--platet)}
+.fs .fl{font-size:12px;font-weight:650;line-height:1.15;text-align:center}
+.fs .ft{font:800 15px/1.1 var(--disp);white-space:nowrap}
+.fs .fr,.frk{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--sea);color:#fff}
+.frk{position:static;display:inline-grid;vertical-align:-4px}
+.fs .fr.bad{background:var(--bad)}
+.fs .fr.live{animation:ping 1s ease-out}
+.al-row{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:left;padding:12px 14px;margin-bottom:12px;border:0;border-radius:14px;background:var(--bads);color:var(--ink);cursor:pointer}
+.al-row.warn{background:var(--golds)}
+.al-row.ok,.al-row.info{background:var(--seas)}
+.al-row>span:first-child{color:var(--bad)}
+.al-row.warn>span:first-child{color:var(--goldt)}
+.al-row.ok>span:first-child,.al-row.info>span:first-child{color:var(--sea)}
+.al-row b{display:block}
+.al-row small{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al-row svg[width="0"]{display:none}
 .rh{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px}
 .rh div{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .rh b{font:800 20px/1 var(--disp)}
@@ -182,7 +210,7 @@ textarea{min-height:76px;resize:vertical}
 #net.on{display:flex}
 #net.ok{background:var(--seas);color:var(--sea)}
 #net button{margin-left:auto;min-height:34px;padding:0 12px;border-radius:17px;border:0;background:var(--bg);font-weight:700;cursor:pointer}
-.tab .pi{width:44px}
+.tab .pi{width:52px}
 .lg{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
 .lg:last-child{border-bottom:0}
 .lg .th{width:56px;height:56px;border-radius:10px;background:var(--panel);display:grid;place-items:center;color:var(--mut);overflow:hidden}
@@ -533,43 +561,30 @@ function readerStats(){
 
 /* ---------- views ---------- */
 const V={};
+const SHORT=[null,'Combine','Chaser bin','Mother bin','Augers','Farm silo','Trucks','Receival','Bunkers','Blending','Train','Port','Ship','Unloader','Mill'];
+const POS=[null,[1,1],[2,1],[3,1],[4,1],[5,1],[5,3],[4,3],['2 / span 2',3],[1,3],[1,5],[2,5],[3,5],[4,5],[5,5]];
+const kt=v=>v>=9950?n1(v/1000).replace('.0','')+'k t':n0(v)+' t';
+function flowsheet(){
+  const oa=openAlerts();
+  const tiles=ST.slice(1).map((st,i)=>{const s=i+1,ls=atStage(s),t=ls.reduce((a,l)=>a+(l.net||l.t),0),bad=S.plan[s]&&oa.some(a=>a.where&&a.where.startsWith('Stage '+s+','));
+    return`<button class="fs z-${st.z}" style="grid-column:${POS[s][0]};grid-row:${POS[s][1]}" data-act="stage" data-id="${s}" aria-label="${s}. ${st.n}, ${tt(t)}"><span class="fn">${s}</span>${S.plan[s]?`<span class="fr${bad?' bad':''}${S.pulse[s]?' live':''}">${I('rfid',12)}</span>`:''}<span class="fi">${I(st.ic,24)}</span><span class="fl">${SHORT[s]}</span><span class="ft">${kt(t)}</span></button>`;}).join('');
+  return`<section class="flow" aria-label="Process flowsheet"><span class="lh" style="grid-row:1"></span><span class="lv" style="grid-column:5;grid-row:2"></span><span class="lh site" style="grid-row:3"></span><span class="lv site" style="grid-column:1;grid-row:4"></span><span class="lh sea" style="grid-row:5"></span>${tiles}</section>
+  <p class="small mut" style="margin:6px 2px 14px"><span class="frk">${I('rfid',12)}</span> RFID reader · tap a stage for detail</p>`;
+}
 V.home=()=>{
-  const live=S.lots.filter(l=>!l.done&&l.stage<14),oa=openAlerts().sort((a,b)=>sevOrder[a.sev]-sevOrder[b.sev]||b.t-a.t),r=reads24();
-  const tracersIn=Object.values(S.tracers).filter(x=>!x.rec).length,trR=r.filter(x=>x.s!==2),trN=trR.reduce((s,x)=>s+(x.trs?x.trs.length:0),0);
-  const lotsTr=S.lots.filter(l=>l.hist.some(h=>h.s>=6&&h.s!==7&&h.trc&&h.t>S.now-DAY)),exp=lotsTr.reduce((s,l)=>s+l.hist.filter(h=>h.s>=6&&h.trc&&h.t>S.now-DAY).reduce((a,h)=>a+h.trc.n,0),0);
-  const att=Object.values(S.att).flat().filter(x=>x.t>S.now-DAY);
-  const groups=[['Paddock & bins',[1,2,3,4],'farm'],['Farm silos',[5],'farm'],['Road & receival',[6,7],'site'],['Bunkers & blending',[8,9],'site'],['Train',[10],'site'],['Port stockpiles',[11],'sea'],['At sea',[12],'sea'],['Destination',[13,14],'dest']];
-  const gv=groups.map(([n,ss,c])=>[n,ss.reduce((a,s)=>a+atStage(s).reduce((b,l)=>b+(l.net||l.t),0),0),c,ss[0]]),mx=Math.max(...gv.map(g=>g[1]),1);
-  const top=oa[0],cnt=k=>oa.filter(a=>a.sev===k).length;
-  const ps=parcels(),pl=ps.find(p=>p.lots.some(l=>!l.done&&l.stage===12)),od=pl&&originData({k:'parcel',id:pl.id}),rs=readerStats();
-  return`<h1>Paddock to plate</h1><p class="sub">${fD(S.now)} · 3 farms, Dalby rail head, Port of Brisbane</p>
-  <button class="btn w" style="margin-bottom:12px" data-act="showcase">${I('star',18)}Showcase: 5 use cases to try</button>
-  ${top?`<section class="al-top ${top.sev}"><h2>${I(top.sev==='info'?'info':'alert',22)}${plural(oa.length,'open alert')}</h2><p class="small">${cnt('crit')} critical · ${cnt('warn')} warning · ${cnt('info')} notice</p><p><b>${esc(top.title)}</b></p><p class="small">Next step: ${esc((top.steps.find(s=>!s.d)||top.steps[0]).x)}</p><div class="row"><button class="btn pri" data-act="openAlert" data-id="${top.id}">Open ${top.id}</button><button class="btn" data-act="go" data-id="alerts">All alerts</button></div></section>`
-   :`<section class="al-top ok"><h2>${I('check',22)}All clear</h2><p class="small">No open alerts. Readers and dosers are working normally.</p></section>`}
-  <div class="kp"><div><b>${tt(sum(live,'t'))}</b><span>In the chain now</span></div><div><b>${n0(tracersIn)}</b><span>Tracers in the grain</span></div>
-  <div><b>${att.length?(att.filter(x=>x.v).length/att.length*100).toFixed(1):'–'}%</b><span>Vehicle tag reads, 24 h</span></div><div><b>${exp?(trN/exp*100).toFixed(1):'–'}%</b><span>Tracer read rate, 24 h</span></div>
-  <div><b>${S.lots.filter(l=>l.hist[0].t>S.now-DAY).length}</b><span>Loads harvested, 24 h</span></div><div><b>${n0(r.reduce((s,x)=>s+x.tags.length+(x.trs?x.trs.length:0),0))}</b><span>Tags read, 24 h</span></div></div>
-  <section class="card"><h2>Grain by stage</h2><div class="hb">${gv.map(([n,t,c,s])=>`<button class="hbr ${c}" data-act="stage" data-id="${s}"><span>${n}</span><span class="tr"><i style="width:${(t/mx*100).toFixed(1)}%"></i></span><span class="num r">${tt(t)}</span></button>`).join('')}</div><button class="btn w" data-act="go" data-id="flow">${I('flow',18)}Open the flowsheet</button></section>
-  ${od&&od.read?`<section class="card"><h2>Latest ship parcel</h2><p><b>${esc(pl.id)}</b> on ${esc(pl.ship)} to ${esc(pl.dest)}, ${tt(pl.t)}.</p><p class="small">${Math.round(od.rows[0].ts*100)}% from ${esc(od.rows[0].k.split('|')[1])}, ${esc(FARMS[od.rows[0].k[0]].name)}, plus ${od.rows.filter(x=>x.c).length-1} more paddocks, from ${n0(od.read)} tracer reads.</p><button class="btn w" data-act="origin" data-k="parcel" data-id="${pl.id}">${I('search',18)}See paddock origin</button></section>`:''}
-  <section class="card"><h2>Readers</h2><div class="rh">${Object.entries(rs).sort().map(([rd,x])=>`<div><span class="dot ${x.al?x.al.sev:''}"></span><b>${rd}</b><br><span class="small mut">${(x.ok/x.n*100).toFixed(0)}% tags · ${x.rssi??'–'} dBm</span></div>`).join('')}</div></section>
-  <section class="card"><h2>Activity</h2><ul class="feed">${S.log.slice(-8).reverse().map(e=>`<li><time>${fT(e.t)}</time><span>${esc(e.x)}</span></li>`).join('')}</ul></section>
-  <p class="note">Simulation only. Farms, trucks, tags and alerts are sample data.</p>`;
-};
-V.flow=()=>{
-  let z='',h='';
-  for(let s=1;s<=14;s++){const st=ST[s],ls=atStage(s),t=sum(ls,s>=7?'net':'t');
-    if(st.z!==z){z=st.z;h+=`<div class="zone">${ZN[z]}</div>`;}
-    const rd=S.plan[s],bad=rd&&openAlerts().some(a=>a.where&&a.where.startsWith('Stage '+s+','));
-    const sub=s===12?`${new Set(ls.map(l=>l.parcel)).size} parcels at sea`:s===14?'milled, last 2 days':s===10?`${new Set(ls.map(l=>l.train)).size} train(s) loading or on rail`:plural(ls.length,'load');
-    h+=`<button class="st z-${st.z}${s===14?' last':''}" data-act="stage" data-id="${s}"><span class="ln"><span class="n">${s}</span></span><span><b>${st.sh}</b><small>${sub}${s===2?' · 1 tracer per 10 t':''}</small>${rd?`<span class="rf${bad?' bad':''}${S.pulse[s]?' live':''}">${I('rfid',14)}RD-${String(s).padStart(2,'0')}</span>`:''}</span><span class="t">${tt(t)}</span></button>`;}
-  return`<h1>Process flowsheet</h1><p class="sub">14 stages, readers at ${Object.keys(S.plan).filter(k=>S.plan[k]).join(', ')}. Tap a stage for detail and actions.</p>${h}<p class="note">${I('rfid',14)} RFID reader, pulses on each read. Red means an open alert at that stage.</p>`;
+  const live=S.lots.filter(l=>!l.done&&l.stage<14),oa=openAlerts().sort((a,b)=>sevOrder[a.sev]-sevOrder[b.sev]||b.t-a.t),att=Object.values(S.att).flat().filter(x=>x.t>S.now-DAY);
+  const top=oa[0];
+  return`${top?`<button class="al-row ${top.sev}" data-act="go" data-id="alerts"><span>${I('alert',22)}</span><span><b>${plural(oa.length,'alert')}</b><small>${esc(top.title)}</small></span></button>`:`<div class="al-row ok"><span>${I('check',22)}</span><span><b>All clear</b><small>No open alerts</small></span></div>`}
+  ${flowsheet()}
+  <div class="kp"><div><b>${kt(sum(live,'t'))}</b><span>Grain in the chain</span></div><div><b>${n0(Object.values(S.tracers).filter(x=>!x.rec).length)}</b><span>Tracers in the grain</span></div>
+  <div><b>${att.length?(att.filter(x=>x.v).length/att.length*100).toFixed(0):'–'}%</b><span>Tags read, 24 h</span></div><div><b>${S.lots.filter(l=>l.hist[0].t>S.now-DAY).length}</b><span>Loads today</span></div></div>
+  <button class="btn w" data-act="showcase">${I('star',18)}Showcase</button>`;
 };
 V.alerts=()=>{
   const f=S.ui.af,list=S.alerts.filter(a=>f==='open'?a.status!=='resolved':a.status==='resolved').sort((a,b)=>f==='open'?(sevOrder[a.sev]-sevOrder[b.sev]||b.t-a.t):(b.resolved.t-a.resolved.t));
-  return`<h1>Alerts</h1><p class="sub">Raised automatically when reads break a rule. Each one comes with next steps and a resolution.</p>
+  return`<h1>Alerts</h1>
   <div class="seg" role="group"><button data-act="af" data-id="open" aria-pressed="${f==='open'}">Open (${openAlerts().length})</button><button data-act="af" data-id="resolved" aria-pressed="${f==='resolved'}">Resolved (${S.alerts.length-openAlerts().length})</button></div>
-  <section class="card" style="padding-top:2px;padding-bottom:2px">${list.slice(0,40).map(a=>`<button class="row-b" data-act="openAlert" data-id="${a.id}"><span class="ic ${a.sev}">${I(a.sev==='info'?'info':'alert')}</span><span><b>${esc(a.title)}</b><small>${a.id} · ${esc(a.where)} · ${f==='open'?ago(a.t):'resolved '+ago(a.resolved.t)}</small></span>${f==='open'?`<span class="pill p-${a.sev}">${a.status==='ack'?'Acknowledged':SEVN[a.sev]}</span>`:`<span class="pill">Resolved</span>`}</button>`).join('')||`<div class="empty" style="margin:12px 0">${f==='open'?'No open alerts.':'Nothing resolved yet.'}</div>`}</section>
-  <section class="card"><h2>Rules watching the data</h2>${Object.entries(RULES).map(([k,r])=>`<p class="small"><span class="pill p-${r.sev}">${SEVN[r.sev]}</span> <b>${r.n}</b>: ${{reader:`${S.th.miss}+ missed vehicle tags at one reader in 2 h`,offline:'3 passes in a row with nothing read',misplaced:`${S.th.misplaced}+ tracers read in the wrong bunker in 24 h`,doser:'2 loads in a row with no tracers dosed',magazine:`fewer than ${S.th.mag} tracers left in a magazine`,overdue:`truck not at RD-08 ${S.th.overdue} min after the farm gate`}[k]}</p>`).join('')}<button class="btn w" data-act="settings">Change thresholds or inject a fault</button></section>`;
+  <section class="card" style="padding-top:2px;padding-bottom:2px">${list.slice(0,40).map(a=>`<button class="row-b" data-act="openAlert" data-id="${a.id}"><span class="ic ${a.sev}">${I(a.sev==='info'?'info':'alert')}</span><span><b>${esc(a.title)}</b><small>${a.id} · ${esc(a.where)} · ${f==='open'?ago(a.t):'resolved '+ago(a.resolved.t)}</small></span>${f==='open'?`<span class="pill p-${a.sev}">${a.status==='ack'?'Acknowledged':SEVN[a.sev]}</span>`:`<span class="pill">Resolved</span>`}</button>`).join('')||`<div class="empty" style="margin:12px 0">${f==='open'?'No open alerts.':'Nothing resolved yet.'}</div>`}</section>`;
 };
 function alertSheet(id){
   const a=S.alerts.find(x=>x.id===id);if(!a)return'';const done=a.status==='resolved';
@@ -582,9 +597,9 @@ function alertSheet(id){
   ${done?`<h3>Resolution</h3><p><b>${esc(a.resolved.r)}</b>${a.resolved.note?`. ${esc(a.resolved.note)}`:''}</p><p class="small mut">By ${esc(a.resolved.by)}, ${fDT(a.resolved.t)}</p>`
    :`<div class="row" style="margin:12px 0">${a.status==='open'?`<button class="btn pri" data-act="ack" data-id="${a.id}">Acknowledge</button>`:''}<select id="asg" aria-label="Assign to" style="width:auto;flex:1">${['Assign to…',...ROLES].map((r,i)=>`<option value="${i?esc(r):''}"${a.owner===r?' selected':''}>${esc(r)}</option>`).join('')}</select></div>
   <h3>Resolve</h3>${a.res.map((r,i)=>`<button class="opt" data-act="pickRes" data-id="${a.id}" data-i="${i}" aria-pressed="${S.ui.res===i}">${esc(r)}</button>`).join('')}
-  <label for="rnote">Note (optional)</label><textarea id="rnote" placeholder="What was found and done"></textarea>
+  <textarea id="rnote" aria-label="Note" placeholder="Note (optional)"></textarea>
   <button class="btn gold w" style="margin-top:10px" data-act="resolve" data-id="${a.id}">Resolve ${a.id}</button>`}
-  <h3>History</h3><ul class="feed">${a.log.slice().reverse().map(e=>`<li><time>${fT(e.t)}</time><span>${esc(e.x)}</span></li>`).join('')}</ul>`;
+  <details style="margin-top:12px"><summary class="small mut">History</summary><ul class="feed">${a.log.slice().reverse().map(e=>`<li><time>${fT(e.t)}</time><span>${esc(e.x)}</span></li>`).join('')}</ul></details>`;
 }
 function stageSheet(s){
   const st=ST[s],ls=atStage(s).sort((a,b)=>b.enter-a.enter),rs=readerStats(),rds=Object.keys(rs).filter(k=>k.startsWith('RD-'+String(s).padStart(2,'0')));
@@ -628,10 +643,8 @@ V.trace=()=>{
     const top=d.rows[0],farms=new Set(d.rows.filter(r=>r.c).map(r=>r.k[0])).size,mx=Math.max(...d.rows.map(r=>Math.max(r.ts,r.rs)),.01);
     return`<h1>${d.read?`${esc(d.title)}: ${plural(d.rows.filter(r=>r.c).length,'paddock')}, ${plural(farms,'farm')}`:esc(d.title)}</h1><p class="sub">${esc(d.sub)}</p>${seg}${sel}
     <section class="card" style="margin-top:12px"><h2>Paddock mix</h2>${d.rows.map(r=>`<div class="org"><span><b>${esc(r.k.split('|')[1])}</b><br><span class="small mut">${esc(FARMS[r.k[0]].name)}</span></span><span class="v"><b>${Math.round(r.ts*100)}%</b><br><span class="small mut">≈ ${tt(r.ts*d.total)} · ${r.c} tracers</span></span><span class="ob" role="img" aria-label="${Math.round(r.ts*100)}% by tracers, ${Math.round(r.rs*100)}% by records"><i style="width:${(r.ts/mx*100).toFixed(1)}%"></i><s style="left:${(r.rs/mx*100).toFixed(1)}%"></s></span></div>`).join('')}
-    <p class="small mut" style="margin-top:8px">Bar: share by tracers read. Black mark: share by load records alone.</p></section>
-    <section class="card"><h2>How we know</h2><p class="small">${n0(d.dosed)} tracers went into this grain at the chaser bins (1 per 10 t). ${n0(d.read)} were read (${d.dosed?(d.read/d.dosed*100).toFixed(1):0}%) at RD-${String(d.rs).padStart(2,'0')}, the last reader before this point${d.fb?`, or at an earlier reader for ${n0(d.fb)} that RD-${String(d.rs).padStart(2,'0')} missed`:''}.${d.rs<12&&S.ui.org.k==='parcel'?' Rail to port and ship loading are linked by train and parcel records.':''}</p>
-    <p class="small">${d.diff<.03?`Tracers and records agree within ${Math.max(1,Math.round(d.diff*100))}%, which backs up the records.`:`Tracers put ${Math.round(d.diff*100)}% of this grain against different paddocks than records alone, because grain blends in storage.`}</p>
-    <button class="btn w" data-act="shareOrigin">${I('share',18)}Share this report</button></section>`;
+    </section>
+    <section class="card"><p class="small">From ${n0(d.read)} of ${n0(d.dosed)} tracers read.</p><button class="btn w" data-act="shareOrigin">${I('share',18)}Share this report</button></section>`;
   }
   if(m==='paddock'){
     const [f,p]=S.ui.opad.split('|'),LM=new Map(S.lots.map(l=>[l.id,l])),T=Object.values(S.tracers).filter(x=>x.farm===f&&x.pad===p),g={};
@@ -640,13 +653,13 @@ V.trace=()=>{
       else{const s=l.stage;if(s<=5)b='Still on farm';else if(s<=7)b='Trucked to Dalby rail head';else if(s<=9){b=`${l.cell||'Blending silos'}`;if(s===8)ref=['bunker',l.cell];}else if(s===10){b=`On train ${l.train}`;ref=['train',l.train];}else if(s===11)b=`Port of Brisbane, ${l.dome}`;else if(s===12){b=`At sea · ${l.parcel} to ${l.dest.split(',')[0]}`;ref=['parcel',l.parcel];}else{b=`Unloading at ${l.dest.split(',')[0]}`;ref=['parcel',l.parcel];}}
       (g[b]||(g[b]={n:0,ref})).n++;}
     const rows=Object.entries(g).sort((a,b)=>b[1].n-a[1].n),mx=Math.max(...rows.map(r=>r[1].n),1);
-    return`<h1>${esc(p)}: ${tt(T.length*10)} so far, in ${plural(rows.length,'place')}</h1><p class="sub">${esc(FARMS[f].name)}. Every tracer registered to this paddock, by where its grain is now. One tracer is about 10 t.</p>${seg}
+    return`<h1>${esc(p)}: ${tt(T.length*10)} so far, in ${plural(rows.length,'place')}</h1><p class="sub">${esc(FARMS[f].name)}</p>${seg}
     <label for="oPad">Paddock</label><select id="oPad">${Object.entries(FARMS).flatMap(([k,F])=>F.pads.map(x=>`<option value="${k}|${esc(x)}"${S.ui.opad===k+'|'+x?' selected':''}>${esc(x)}, ${esc(F.name)}</option>`)).join('')}</select>
     <section class="card" style="margin-top:12px">${rows.map(([b,v])=>`<div class="org"><span><b>${esc(b)}</b>${v.ref?`<br><button class="lnk small" data-act="origin" data-k="${v.ref[0]}" data-id="${esc(v.ref[1])}">Paddock mix</button>`:''}</span><span class="v"><b>≈ ${tt(v.n*10)}</b><br><span class="small mut">${v.n} tracers</span></span><span class="ob sea"><i style="width:${(v.n/mx*100).toFixed(1)}%"></i></span></div>`).join('')||'<div class="empty">Nothing harvested from this paddock yet.</div>'}</section>`;
   }
   const q=S.ui.trace||'',l=lot(q)||(()=>{const x=Object.values(S.tracers).find(t=>t.id===q.toUpperCase()||t.eng===q);return x?lot(x.lot):null;})();
   const picks=[['Reached the plate',S.lots.find(x=>x.stage===14)],['In a bunker',S.lots.find(x=>!x.done&&x.stage===8)],['Newest',S.lots.at(-1)]].filter(x=>x[1]);
-  return`<h1>Trace a load</h1><p class="sub">By load ID, tracer ID or engraved number.</p>${seg}
+  return`<h1>Trace a load</h1>${seg}
   <form id="tf" class="row" style="flex-wrap:nowrap;align-items:flex-end"><div style="flex:1"><label for="tq">Load or tracer</label><input id="tq" value="${esc(q)}" placeholder="LD-23001 or TC-00010" autocomplete="off" autocapitalize="characters"></div><button class="btn pri" type="submit">Trace</button></form>
   <div class="chips" style="margin-top:8px">${picks.map(([n,x])=>`<button class="chip" data-act="traceLoad" data-id="${x.id}">${n}</button>`).join('')}</div>${l?loadDetail(l):q?'<div class="empty">No load or tracer with that ID.</div>':''}`;
 };
@@ -671,7 +684,7 @@ V.data=()=>{
     :t==='loads'?`<div class="dr"><time>${fT(r[0])}</time><span>${tl(r[1])} · ${esc(r[3])}<br><span class="small mut">${esc(r[2])} · ${r[7]} tracers</span></span><span class="small r">${r[5]} t ${r[4]}<br>${r[6]==='done'?'done':'stage '+r[6]}</span></div>`
     :t==='tracers'?`<div class="dr"><time>${fT(r[0])}</time><span><b>${r[1]}</b> · ${r[2]}<br><span class="epc">${r[7]}</span><br><span class="small mut">${esc(r[3])}, ${esc(r[4])}</span></span><span class="small r">${r[5]||'–'}<br>${r[6]}</span></div>`
     :`<div class="dr"><time>${r[0]?fT(r[0]):'–'}</time><span><b>${esc(r[1])}</b><br><span class="epc">${r[3]}</span><br><span class="small mut">${esc(r[2])}</span></span><span class="small r">${n0(r[4])} reads<br>${r[5]||''}</span></div>`;
-  return`<h1>Raw data</h1><p class="sub">Every tag read, load, tracer and tagged asset the simulation has produced.</p>
+  return`<h1>Raw data</h1>
   <div class="seg" role="group">${[['reads','Tag reads'],['loads','Loads'],['tracers','Tracers'],['assets','Assets']].map(([k,n])=>`<button data-act="dt" data-id="${k}" aria-pressed="${t===k}">${n}</button>`).join('')}</div>
   <div class="row" style="flex-wrap:nowrap;margin-bottom:10px"><input id="dq" type="search" placeholder="Filter: reader, load, paddock, EPC…" value="${esc(S.ui.q)}" aria-label="Filter"><button class="btn" data-act="csv" aria-label="Share as CSV">${I('share',18)}CSV</button></div>
   <p class="small mut">${n0(rows.length)} rows${rows.length>120?', showing the latest 120':''}</p>
@@ -701,7 +714,7 @@ function settingsSheet(){
 }
 
 /* ---------- render ---------- */
-const TABS=[['home','Home','home'],['flow','Flow','flow'],['alerts','Alerts','bell'],['log','Log','log'],['trace','Trace','search'],['data','Data','data']];
+const TABS=[['home','Home','home'],['alerts','Alerts','bell'],['log','Log','log'],['trace','Trace','search'],['data','Data','data']];
 let sheetKind=null,sheetArg=null;
 function openSheet(kind,arg){sheetKind=kind;sheetArg=arg;S.ui.res=null;const sh=$('sheet');sh.classList.toggle('full',kind==='settings'||kind==='showcase');$('shIn').innerHTML=sheetHTML();sh.classList.add('on');$('shIn').scrollTop=0;}
 function sheetHTML(){return sheetKind==='alert'?alertSheet(sheetArg):sheetKind==='stage'?stageSheet(sheetArg):sheetKind==='settings'?settingsSheet():sheetKind==='showcase'?showcaseSheet():'';}
@@ -716,6 +729,7 @@ function render(force){
   $('tabs').innerHTML=TABS.map(([k,n,ic])=>`<button class="tab" data-act="go" data-id="${k}"${S.ui.view===k?' aria-current="page"':''}><span class="pi">${I(ic,22)}</span>${n}${k==='alerts'&&oa?`<span class="bd">${oa}</span>`:''}</button>`).join('');
   const ae=document.activeElement,busy=ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
   if(!force&&(busy||ptr))return;
+  if(!V[S.ui.view])S.ui.view='home';
   if(!sheetKind||force)$('view').innerHTML=V[S.ui.view]();
   S.pulse={};
 }
@@ -796,19 +810,18 @@ function refreshLog(){if(S.ui.view==='log'&&!sheetKind){const ae=document.active
 const stPill=x=>x.status==='synced'?`<span class="pill p-ok">Synced ${rT(x.syncedAt)}</span>`:x.status==='syncing'?'<span class="pill p-info">Syncing…</span>':`<span class="pill p-warn">${isOnline()?(SRV==='nostorage'?'Server storage not set up':SRV==='preview'?'Preview: no server':SRV==='down'?'Server unreachable, will retry':'Waiting to sync'):'Waiting for signal'}</span>`;
 function logLists(){
   const srvMsg=SRV==='preview'?'This preview has no server. On the Vercel site, synced logs from every phone appear here.':SRV==='nostorage'?'The server is up but Vercel Blob storage is not connected yet. See the README.':SRV==='down'?'Can\'t reach the server right now.':!isOnline()?'No signal. The team log updates when you are back online.':teamAt?`Updated ${rT(teamAt)}. Refreshes every 15 seconds.`:'Loading…';
-  return`<section class="card"><h2>On this phone</h2>${OUT.length?OUT.slice(0,30).map(x=>`<div class="lg"><span class="th">${x.thumb?`<img src="${x.thumb}" alt="Photo for ${esc(x.title)}">`:I(x.kind==='Equipment fault'?'alert':'log',22)}</span><span><b>${esc(x.title)}</b> ${stPill(x)}<small>Logged ${rDT(x.loggedAt)}${x.offline?' with no signal':''}${x.alertId?` · raised ${esc(x.alertId)}`:''}</small>${x.note?`<p>${esc(x.note)}</p>`:''}</span></div>`).join(''):'<div class="empty">Nothing logged yet. Try one above.</div>'}</section>
+  return`<section class="card"><h2>My logs</h2>${OUT.length?OUT.slice(0,30).map(x=>`<div class="lg"><span class="th">${x.thumb?`<img src="${x.thumb}" alt="Photo for ${esc(x.title)}">`:I(x.kind==='Equipment fault'?'alert':'log',22)}</span><span><b>${esc(x.title)}</b> ${stPill(x)}<small>Logged ${rDT(x.loggedAt)}${x.offline?' with no signal':''}${x.alertId?` · raised ${esc(x.alertId)}`:''}</small>${x.note?`<p>${esc(x.note)}</p>`:''}</span></div>`).join(''):'<div class="empty">Nothing logged yet. Try one above.</div>'}</section>
   <section class="card"><h2>Team log</h2><p class="small mut">${esc(srvMsg)}</p>${TEAM.length?TEAM.map(x=>`<div class="lg"><span class="th">${x.photoUrl?`<img src="${esc(x.photoUrl)}" alt="Photo for ${esc(x.title)}" loading="lazy">`:I('log',22)}</span><span><b>${esc(x.title)}</b><small>${esc(x.device||'')} · logged ${rDT(x.loggedAt)}${x.offline?' with no signal':''}<br>Reached the server ${rT(x.receivedAt)}${x.loggedAt&&x.receivedAt-x.loggedAt>90000?`, ${gapTxt(x.receivedAt-x.loggedAt)} later`:''}</small>${x.note?`<p>${esc(x.note)}</p>`:''}</span></div>`).join(''):''}</section>`;
 }
 V.log=()=>{
   const d=S.ui.draft||(S.ui.draft={kind:'Field check',ref:'',note:''}),on=isOnline(),q=OUT.filter(x=>x.status!=='synced').length;
-  return`<h1>Field log</h1><p class="sub">Log what you see, with a photo. With no signal it saves on the phone and syncs by itself when you're back in range.</p>
-  <section class="card" style="display:flex;gap:10px;align-items:center;background:${on?'var(--seas)':'var(--golds)'};border:0">${I(on?'wifi':'wifioff',24)}<span style="flex:1"><b>${on?'Online':'No signal'}</b><br><span class="small">${q?plural(q,'log')+' waiting to sync':'Everything is synced'}</span></span>${on&&q?'<button class="btn" data-act="sync">Sync now</button>':''}</section>
-  <button class="sw" role="switch" aria-checked="${!!S.ui.simOff}" data-act="simOff"><span><b>Simulate no signal</b><br><span class="small mut">For demos: acts like a paddock with no coverage. Flight mode works too.</span></span><span class="k"></span></button>
-  <section class="card" style="margin-top:12px"><h2>New log</h2><div class="chips">${KINDS.map(k=>`<button class="chip" data-act="kind" data-id="${k}" aria-pressed="${d.kind===k}">${k}</button>`).join('')}</div>
-  <label for="lref">Load, paddock or equipment</label><input id="lref" value="${esc(d.ref)}" placeholder="e.g. RD-08, CB-2 doser, Paddock 7" maxlength="60">
-  <label for="lnote">What did you see or do?</label><textarea id="lnote" maxlength="1000" placeholder="e.g. Antenna cable loose on the stacker">${esc(d.note)}</textarea>
-  ${DRAFT_PHOTO?`<div class="pv"><img src="${DRAFT_PHOTO}" alt="Photo to attach"><button class="x" data-act="dropPhoto" aria-label="Remove photo">${I('close')}</button></div>`:`<button class="btn w" style="margin-top:10px" data-act="photo">${I('camera',18)}Take or attach a photo</button>`}
-  ${d.kind==='Equipment fault'?'<p class="small" style="margin-top:8px">Equipment faults also raise an alert and a notification for the site team.</p>':''}
+  return`<h1>Log</h1>
+  <button class="sw" role="switch" aria-checked="${!!S.ui.simOff}" data-act="simOff" style="margin-bottom:10px"><span>${I(on?'wifi':'wifioff',20)} <b>${on?'Online':'No signal'}</b>${q?` · ${q} waiting`:''}</span><span class="small mut" style="margin-left:auto">Simulate no signal</span><span class="k"></span></button>
+  <section class="card"><div class="chips">${KINDS.map(k=>`<button class="chip" data-act="kind" data-id="${k}" aria-pressed="${d.kind===k}">${k}</button>`).join('')}</div>
+  <input id="lref" aria-label="Load, paddock or equipment" style="margin-top:6px" value="${esc(d.ref)}" placeholder="Load, paddock or equipment" maxlength="60">
+  <textarea id="lnote" aria-label="Note" maxlength="1000" placeholder="What did you see or do?" style="margin-top:8px">${esc(d.note)}</textarea>
+  ${DRAFT_PHOTO?`<div class="pv"><img src="${DRAFT_PHOTO}" alt="Photo to attach"><button class="x" data-act="dropPhoto" aria-label="Remove photo">${I('close')}</button></div>`:`<button class="btn w" style="margin-top:10px" data-act="photo">${I('camera',18)}Add photo</button>`}
+  
   <button class="btn gold w" style="margin-top:10px" data-act="saveLog">${I('check',18)}Save log</button></section>
   <div id="logLists">${logLists()}</div>`;
 };
@@ -835,21 +848,15 @@ function initPWA(){
   setInterval(()=>{if(!document.hidden&&isOnline()&&(S.ui.view==='log'))fetchTeam();if(isOnline()&&OUT.some(x=>x.status==='queued'))syncNow();},15000);
 }
 function showcaseSheet(){
-  const nt=notifState(),UC=[
-   ['Log it where it happens','The person who sees it records it on the spot: what, where, when and a photo. No paperwork carried back to the office, no retyping.',
-    ['Open Log and pick <b>Field check</b>','Type the load, paddock or equipment and a short note','Save: it is time-stamped and goes straight to the team log'],[['goLog','Open the field log']]],
-   ['Problems come to you','Rules watch every tag read. A misplaced load or a failing reader is flagged in minutes, with the next steps, instead of turning up at month-end reconciliation.',
-    [nt==='granted'?'Notifications are on':'Turn on notifications for this app','Tap <b>Trigger a fault</b>: a truck tips APW1 grain into the H2 bunker','Within 5 seconds a notification arrives, even if you switch to your home screen. Tap it to see what happened and what to do'],[...(nt==='granted'?[]:[['notifOn','Turn on notifications']]),['demoFault','Trigger a fault']]],
-   ['No signal, no lost data','Paddocks, sidings and silo yards often have no coverage. Logs and photos save on the phone and sync by themselves when signal returns.',
-    ['Turn on flight mode, or tap <b>Simulate no signal</b>','Take a photo of a doser, bin or reader and save it: it shows <b>Waiting for signal</b>','Turn signal back on: it syncs within seconds and appears in the team log with the time it reached the server'],[['demoOffline','Simulate no signal and log a photo']]],
-   ['Everyone sees the same record','The office, the site and the grower look at one shared log instead of phone calls and spreadsheets.',
-    ['Open this site on a second phone or a computer','Log something on this phone','Watch it appear in the other device\'s team log within 15 seconds'],[['copyLink','Copy the site link']]],
-   ['Prove where grain came from','Tracers in every 10 t tie each ship parcel back to its paddocks, so buyers and growers get proof, not estimates.',
-    ['Open Trace','Pick a ship parcel, train or bunker','See the paddock mix from tracer reads, and how it compares with load records'],[['goTrace','Open paddock origin']]]];
-  return`<div class="shh"><div><h2 style="margin:6px 0 0">Showcase</h2><p class="sub" style="margin:4px 0 0">Five things this app does, each one to try in under a minute.</p></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
-  ${UC.map(([h,b,st,btns],i)=>`<section class="uc"><div class="hd"><span class="no">${i+1}</span><h3>${h}</h3></div><div class="ben"><b>Why it matters:</b> ${b}</div><ol>${st.map(x=>`<li>${x}</li>`).join('')}</ol><div class="row">${btns.map(([a,t],j)=>`<button class="btn${j===btns.length-1?' gold':''}" data-act="${a}">${t}</button>`).join('')}</div></section>`).join('')}
-  ${installEvt?`<button class="btn w" data-act="install">${I('home',18)}Install the app on this phone</button>`:''}
-  <p class="note">Logs, photos and notifications are real. The grain chain, tags and alerts are simulated sample data.</p>`;
+  const nt=notifState()==='granted',UC=[
+   ['log','Log it on the spot','Note and photo, time-stamped, straight to the team.',[['goLog','Try it']]],
+   ['bell','Problems come to you','A fault pops up as a phone notification.',[...(nt?[]:[['notifOn','Allow notifications']]),['demoFault','Trigger a fault']]],
+   ['wifioff','Works with no signal','Saves on the phone, syncs when back in range.',[['demoOffline','Try it']]],
+   ['cloud','One shared record','Open the site on a second device and watch logs appear.',[['copyLink','Copy link']]],
+   ['search','Prove where grain came from','Paddock mix of any ship parcel, from tracer reads.',[['goTrace','Show me']]]];
+  return`<div class="shh"><h2 style="margin:6px 0 0">Showcase</h2><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  ${UC.map(([ic,h,b,btns])=>`<section class="uc"><div class="hd"><span class="no">${I(ic,20)}</span><div><h3>${h}</h3><p class="small mut" style="margin:2px 0 0">${b}</p></div></div><div class="row">${btns.map(([a,t],j)=>`<button class="btn${j===btns.length-1?' gold':''}" data-act="${a}">${t}</button>`).join('')}</div></section>`).join('')}
+  ${installEvt?`<button class="btn w" data-act="install">${I('home',18)}Install on this phone</button>`:''}`;
 }
 Object.assign(A,{
   showcase(){openSheet('showcase');},
@@ -875,10 +882,10 @@ Object.assign(A,{
     if(p==='granted'){sysNotify({id:'TEST',sev:'info',title:'Notifications are working. Alerts will appear like this.'},true);toast('Notifications on');}
     else toast('Notifications are blocked. Allow them in the browser or app settings.');
     if(sheetKind)refreshSheet();},
-  demoFault(){closeSheet();toast('Fault coming in 5 seconds. Switch to your home screen to see the notification.');
+  demoFault(){closeSheet();toast('Fault in 5 seconds. Lock or leave the app to see it arrive.');
     setTimeout(()=>{inject('misroute');let m=0,a=null;const t0=S.now;while(!a&&m<600){advance(5,5);m+=5;a=S.alerts.find(x=>x.rule==='misplaced'&&x.status!=='resolved'&&(x.t>t0||(x.upd||0)>t0));}
       S.fresh=null;render(true);if(a){banner(a);sysNotify(a,true);}},5000);},
-  demoOffline(){S.ui.simOff=true;S.ui.draft={kind:'Photo record',ref:'CB-2 doser',note:'Photo taken with no signal'};closeSheet();go('log');netStrip();toast('No signal (simulated). Now take a photo and save.');},
+  demoOffline(){S.ui.simOff=true;S.ui.draft={kind:'Photo record',ref:'CB-2 doser',note:'Photo taken with no signal'};closeSheet();go('log');netStrip();toast('No signal. Add a photo and save.');},
   async copyLink(){const u=location.origin+'/';try{await navigator.clipboard.writeText(u);toast('Link copied: '+u);}catch(e){share('Grain Trace',u);}},
   async install(){if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice;}catch(e){}installEvt=null;if(sheetKind)refreshSheet();}
 });
