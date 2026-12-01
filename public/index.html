@@ -317,21 +317,23 @@ let S;
 const lot=id=>S.lots.find(l=>l.id===id);
 function asset(id,type,name){if(!S.assets[id])S.assets[id]={id,type,name:name||id,epc:epc(id),reads:0,last:null,lastRd:''};return S.assets[id];}
 function readerOf(s,l){
-  if(s===2)return['RD-02-'+l.cb.slice(-1),'Chaser bin '+l.cb];
-  if(s===6)return['RD-06-'+l.farm,FARMS[l.farm].name+' gate portal'];
-  if(s===8)return['RD-08','Bunker stacker, Dalby rail head'];
-  if(s===10)return['RD-10','Train load-out, Dalby rail head'];
-  return['RD-'+String(s).padStart(2,'0'),ST[s].sh+' (added reader)'];
+  const id=s===2?'RD-02-'+l.cb.slice(-1):s===6?'RD-06-'+l.farm:'RD-'+String(s).padStart(2,'0');
+  return[id,rdN(id)];
 }
+/* reader IDs stay internal; people see the location name */
+function rdN(id){const s=+id.slice(3,5),x=id.slice(6);
+  if(s===2)return'Chaser bin CB-'+x;
+  if(s===6)return(FARMS[x]?FARMS[x].name:'Farm')+' gate';
+  return ST[s]?ST[s].sh:id;}
 function note(x,k){S.log.push({t:S.now,x,k:k||''});if(S.log.length>120)S.log.shift();}
 
 /* ---------- alert rules ---------- */
 const RULES={
   reader:{n:'Reader read rate dropping',sev:'warn',
-    steps:o=>[`Check the antenna cables and connectors on ${o.rd}`,`Clean dust and chaff off the antenna faces`,`Check nothing metal is parked or stacked between the antennas and the vehicles`,`Pass a test tag through and check the signal strength (RSSI)`,`If reads stay low, restart the reader and check its power supply`],
+    steps:o=>[`Check the antenna cables and connectors at ${rdN(o.rd)}`,`Clean dust and chaff off the antenna faces`,`Check nothing metal is parked or stacked between the antennas and the vehicles`,`Pass a test tag through and check the signal strength (RSSI)`,`If reads stay low, restart the reader and check its power supply`],
     res:()=>['Antenna cable reseated','Antenna faces cleaned','Reader restarted','Reader replaced','False alarm'],fix:a=>clearRd(a)},
   offline:{n:'Reader not reading',sev:'crit',
-    steps:o=>[`Check ${o.rd} has power (status light on)`,`Check the network link to the reader`,`Restart the reader`,`Until it is back, confirm loads passing ${o.where} from weighbridge tickets`],
+    steps:o=>[`Check the ${rdN(o.rd)} reader has power (status light on)`,`Check the network link to the reader`,`Restart the reader`,`Until it is back, confirm loads passing ${o.where} from weighbridge tickets`],
     res:()=>['Power restored','Network restored','Reader restarted','Reader replaced'],fix:a=>clearRd(a)},
   misplaced:{n:'Misplaced tracers: segregation breach',sev:'crit',
     steps:o=>[`Stop outloading from ${o.cell} until it is checked`,`Check receival ticket and driver docket for ${o.rego}`,`Take a probe sample from the ${o.cell} tip face`,`Decide: move the grain, accept it as a blend-down, or regrade the bunker`,`Tell the affected grower(s) if any grain is regraded`],
@@ -346,7 +348,7 @@ const RULES={
     steps:o=>[`Call ${o.device} about what they saw`,`Check ${o.ref||'the equipment'} on site`,'Fix it, or book the repair',`Log the fix with a photo so the record is complete`],
     res:()=>['Fixed on site','Repair booked','No fault found'],fix:()=>{}},
   overdue:{n:'Load overdue between readers',sev:'warn',
-    steps:o=>[`Call ${o.driver} on ${o.rego}`,`Check if the truck went to another receival site`,`Check RD-08 and the rail head weighbridge for an arrival with no read`,`If the load can't be found, hold its paddock record for review`],
+    steps:o=>[`Call ${o.driver} on ${o.rego}`,`Check if the truck went to another receival site`,`Check the Bunker storage reader and the rail head weighbridge for an arrival with no read`,`If the load can't be found, hold its paddock record for review`],
     res:()=>['Truck arrived late','Delivered to another site','Load lost: written off'],fix:(a,i)=>{const l=lot(a.ref.lot);if(!l)return;if(i===0){l.stuck=false;}else{l.done=true;l.lost=i===1?'Delivered to another site':'Written off';}}}
 };
 function clearRd(a){const rd=a.ref.rd;delete S.faults.rd[rd];(S.ar||(S.ar={}))[rd]=S.now;for(const b of S.alerts)if(b!==a&&b.status!=='resolved'&&b.ref.rd===rd)closeAlert(b,0,'Cleared with '+a.id,true);}
@@ -376,9 +378,9 @@ function closeAlert(a,i,txt,auto){
 function attempt(rd,s,v,any){const a=S.att[rd]||(S.att[rd]=[]);a.push({t:S.now,v,any,s});if(a.length>40)a.shift();
   const fresh=a.filter(x=>x.t>((S.ar||{})[rd]||0)),r2=fresh.filter(x=>x.t>S.now-2*HR),rec=r2.length>=6?r2:fresh.slice(-6),miss=rec.filter(x=>!x.v).length,last3=fresh.slice(-3),where=readerOf(s,{cb:'CB-'+rd.slice(-1),farm:rd.slice(-1)})[1];
   if(last3.length===3&&last3.every(x=>!x.any)&&!S.alerts.some(x=>x.key==='offline:'+rd&&x.status!=='resolved'))
-    raise('offline','offline:'+rd,{rd,where,title:`${rd} has stopped reading`,where:`Stage ${s}, ${where}`,detail:`The last 3 vehicles past ${rd} produced no reads at all: no vehicle tags and no tracers.`,impact:'Custody at this point is unconfirmed until the reader is back. Loads are still moving.',ev:a.slice(-3).map(x=>`${fT(x.t)}: nothing read`),ref:{rd}});
+    raise('offline','offline:'+rd,{rd,where,title:`${rdN(rd)} reader has stopped reading`,where:`Stage ${s}, ${where}`,detail:`The last 3 vehicles past ${rdN(rd)} produced no reads at all: no vehicle tags and no tracers.`,impact:'Custody at this point is unconfirmed until the reader is back. Loads are still moving.',ev:a.slice(-3).map(x=>`${fT(x.t)}: nothing read`),ref:{rd}});
   else if(miss>=S.th.miss&&!S.alerts.some(x=>(x.key==='reader:'+rd||x.key==='offline:'+rd)&&x.status!=='resolved'))
-    raise('reader','reader:'+rd,{rd,title:`${rd} missed ${miss} of the last ${rec.length} vehicle tags`,where:`Stage ${s}, ${where}`,detail:`Read success at ${rd} fell to ${Math.round((1-miss/rec.length)*100)}% over its last ${rec.length} passes. Normal is above 95%.`,impact:'Tracers are still being read on most passes, so paddock origin holds. Vehicle custody has gaps.',ev:rec.filter(x=>!x.v).map(x=>`${fT(x.t)}: vehicle tag not read${x.any?', tracers read':''}`),ref:{rd}});
+    raise('reader','reader:'+rd,{rd,title:`${rdN(rd)} missed ${miss} of the last ${rec.length} vehicle tags`,where:`Stage ${s}, ${where}`,detail:`Read success at ${rdN(rd)} fell to ${Math.round((1-miss/rec.length)*100)}% over its last ${rec.length} passes. Normal is above 95%.`,impact:'Tracers are still being read on most passes, so paddock origin holds. Vehicle custody has gaps.',ev:rec.filter(x=>!x.v).map(x=>`${fT(x.t)}: vehicle tag not read${x.any?', tracers read':''}`),ref:{rd}});
 }
 
 /* ---------- simulation ---------- */
@@ -442,8 +444,8 @@ function enter(l,s){
     if(l.misrouted&&e.trc&&e.trc.k){S.mis.push({t:S.now,lot:l.id,cell:l.cell,k:e.trc.k,g:l.grade});
       const ms=S.mis.filter(m=>m.cell===l.cell&&m.t>S.now-DAY),k=sum(ms,'k');
       if(k>=S.th.misplaced){const cg=l.cell.match(/\((.+)\)/)[1],ls=ms.map(m=>lot(m.lot)).filter(Boolean),inCell=S.lots.filter(x=>!x.done&&x.stage===8&&x.cell===l.cell);
-        raise('misplaced','mis:'+l.cell,{cell:l.cell,cg,rego:tk.rego,title:`${k} ${l.grade} tracers read going into ${l.cell}`,where:'Stage 8, bunker stacker RD-08',
-          detail:`RD-08 read ${k} tracers registered to ${l.grade} loads tipping into the ${cg} bunker. The threshold is ${S.th.misplaced} misplaced tracers in 24 hours.`,
+        raise('misplaced','mis:'+l.cell,{cell:l.cell,cg,rego:tk.rego,title:`${k} ${l.grade} tracers read going into ${l.cell}`,where:'Stage 8, Bunker storage',
+          detail:`The Bunker storage reader read ${k} tracers registered to ${l.grade} loads tipping into the ${cg} bunker. The threshold is ${S.th.misplaced} misplaced tracers in 24 hours.`,
           impact:`${tt(sum(ls,'net'))} of ${l.grade} is in the wrong segregation. ${tt(sum(inCell,'net'))} in ${l.cell} is at risk of being out of spec.`,
           ev:ms.map(m=>`${fT(m.t)}: ${m.lot} (${m.g}) tipped by ${truck(lot(m.lot).truck).rego}, ${m.k} tracers read`),ref:{cell:l.cell,cg,lots:ms.map(m=>m.lot)}});}}}
   else if(s===9){e.x=`Recovered from ${l.cell} into blending silos for ${l.train}`;asset('BS-1','Blending silo','Blending silo BS-1');read(l,e,['BS-1']);}
@@ -496,7 +498,7 @@ function advance(mins,step=1){
       if(l.done)continue;const s=l.stage,el=S.now-l.enter;
       if(s===5){if(S.now>=l.rel)enter(l,6);}
       else if(s===8||s===11)continue;
-      else if(s===6&&l.stuck){if(el>=S.th.overdue*MIN&&!S.alerts.some(a=>a.key==='overdue:'+l.id)){const tk=truck(l.truck);raise('overdue','overdue:'+l.id,{rego:tk.rego,driver:tk.driver,title:`${l.id} not at the rail head ${Math.round(el/HR*10)/10} h after leaving the farm`,where:`Between RD-06-${l.farm} and RD-08`,detail:`${tk.rego} was read at the ${FARMS[l.farm].name} gate at ${fT(l.enter)}. The trip normally takes about 40 minutes.`,impact:`${tt(l.t)} from ${l.pad} is unaccounted for.`,ev:[`${fT(l.enter)}: RD-06-${l.farm} read ${tk.rego} and ${(l.hist.find(h=>h.s===6).trc||{k:0}).k} tracers`,'No read at RD-08 since'],ref:{lot:l.id}});}}
+      else if(s===6&&l.stuck){if(el>=S.th.overdue*MIN&&!S.alerts.some(a=>a.key==='overdue:'+l.id)){const tk=truck(l.truck);raise('overdue','overdue:'+l.id,{rego:tk.rego,driver:tk.driver,title:`${l.id} not at the rail head ${Math.round(el/HR*10)/10} h after leaving the farm`,where:`Between ${FARMS[l.farm].name} gate and Bunker storage`,detail:`${tk.rego} was read at the ${FARMS[l.farm].name} gate at ${fT(l.enter)}. The trip normally takes about 40 minutes.`,impact:`${tt(l.t)} from ${l.pad} is unaccounted for.`,ev:[`${fT(l.enter)}: ${FARMS[l.farm].name} gate read ${tk.rego} and ${(l.hist.find(h=>h.s===6).trc||{k:0}).k} tracers`,'No read at Bunker storage since'],ref:{lot:l.id}});}}
       else if(s===12){if(S.now>=l.arr)enter(l,13);}
       else if(s===14){if(el>=2*DAY)l.done=true;}
       else if(el>=DW[s]*MIN)enter(l,s+1);
@@ -511,7 +513,7 @@ function advance(mins,step=1){
   }
 }
 function seed(){
-  S={v:2,rs:9,now:T0-12*DAY,run:false,speed:5,auto:true,random:false,seeding:true,plan:{...DEF_PLAN},th:{misplaced:2,miss:3,mag:20,overdue:150},role:'Site supervisor',
+  S={v:3,rs:9,now:T0-12*DAY,run:false,speed:5,auto:true,random:false,seeding:true,plan:{...DEF_PLAN},th:{misplaced:2,miss:3,mag:20,overdue:150},role:'Site supervisor',
     lots:[],tracers:{},dose:{},hp:{},mag:{'CB-1':200,'CB-2':200,'CB-3':200},nodose:{},assets:{},reads:[],att:{},mis:[],alerts:[],faults:{rd:{},doser:{},misroute:0,stuck:0},sched:[],log:[],trains:[],pulse:{},hx:0,hacc:0,missP:.025,
     seq:{lot:23001,tr:1160,pc:401,tk:5001,fl:7001,tc:1,al:1},ui:{view:'home',dt:'reads',q:'',tm:'parcel',org:null,opad:'B|Paddock 7',trace:null,af:'open',rf:'all'}};
   for(const f in FARMS)FARMS[f].pads.forEach(p=>{S.dose[f+'|'+p]=rnd()*10;});
@@ -537,8 +539,8 @@ const DB={p:null,open(){if(!this.p)this.p=new Promise((res,rej)=>{try{const r=in
   all(){return this.tx('outbox','readonly',s=>s.getAll());},put(o){return this.tx('outbox','readwrite',s=>s.put(o));}};
 function save(){const j=JSON.stringify(S);if(NATIVE&&window.GrainTrace.saveState){try{window.GrainTrace.saveState(j);return;}catch(e){}}
   DB.set('sim',j).catch(()=>{try{localStorage.setItem(KEY,j);}catch(e){}});}
-async function loadAsync(){try{const j=await DB.get('sim');if(j){const s=JSON.parse(j);if(s&&s.v===2)return s;}}catch(e){}return load();}
-function load(){try{const j=NATIVE&&window.GrainTrace.loadState?window.GrainTrace.loadState():localStorage.getItem(KEY);if(!j)return null;const s=JSON.parse(j);return s&&s.v===2?s:null;}catch(e){return null;}}
+async function loadAsync(){try{const j=await DB.get('sim');if(j){const s=JSON.parse(j);if(s&&s.v===3)return s;}}catch(e){}return load();}
+function load(){try{const j=NATIVE&&window.GrainTrace.loadState?window.GrainTrace.loadState():localStorage.getItem(KEY);if(!j)return null;const s=JSON.parse(j);return s&&s.v===3?s:null;}catch(e){return null;}}
 window.appSave=save;
 window.onInsets=(t,b)=>{document.documentElement.style.setProperty('--sat',t+'px');document.documentElement.style.setProperty('--sab',b+'px');};
 if(NATIVE){try{const [t,b]=String(window.GrainTrace.insets()).split(',');window.onInsets(+t||0,+b||0);}catch(e){}}
@@ -619,7 +621,7 @@ function stageSheet(s){
   if(s===8)act=`<button class="btn gold w" data-act="train"${ls.length<20?' disabled':''}>${I('train',18)}Call a train from the bunkers</button>`;
   if(s===11)act=`<button class="btn gold w" data-act="ship"${ls.length<40?' disabled':''}>${I('ship',18)}Load a ship parcel</button>`;
   return`<div class="grab"></div><div class="shh"><div><span class="small mut">Stage ${s} · ${ZN[st.z]}</span><h2>${st.n}</h2></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div><p>${st.d}</p>
-  ${S.plan[s]?(rds.length?rds.map(rd=>`<p class="small"><span class="dot ${rs[rd].al?rs[rd].al.sev:''}"></span><b>${rd}</b>: ${rs[rd].n} passes in 24 h, ${(rs[rd].ok/rs[rd].n*100).toFixed(0)}% vehicle tags read, ${rs[rd].tr} tracers read${rs[rd].rssi!=null?`, average ${rs[rd].rssi} dBm`:''}${rs[rd].fault?`. <span class="pill p-crit">Fault: ${rs[rd].fault==='off'?'not reading':'weak reads'}</span>`:''}</p>`).join(''):'<p class="small">Reader active. No passes yet.</p>'):'<p class="small mut">No reader at this stage. Custody is inferred from the stages either side.</p>'}
+  ${S.plan[s]?(rds.length?rds.map(rd=>`<p class="small"><span class="dot ${rs[rd].al?rs[rd].al.sev:''}"></span><b>${rdN(rd)}</b>: ${rs[rd].n} passes in 24 h, ${(rs[rd].ok/rs[rd].n*100).toFixed(0)}% vehicle tags read, ${rs[rd].tr} tracers read${rs[rd].rssi!=null?`, average ${rs[rd].rssi} dBm`:''}${rs[rd].fault?`. <span class="pill p-crit">Fault: ${rs[rd].fault==='off'?'not reading':'weak reads'}</span>`:''}</p>`).join(''):'<p class="small">Reader active. No passes yet.</p>'):'<p class="small mut">No reader at this stage. Custody is inferred from the stages either side.</p>'}
   <button class="sw" role="switch" aria-checked="${!!S.plan[s]}" data-act="plan" data-id="${s}"><span><b>RFID reader at this stage</b><br><span class="small mut">${DEF_PLAN[s]?'Part of the current plan':'Try adding one'}</span></span><span class="k"></span></button>
   ${act?`<div style="margin-top:12px">${act}</div>`:''}
   <h3>${plural(ls.length,'load')} here now</h3>${ls.slice(0,8).map(l=>{const e=l.hist.find(h=>h.s===s);return`<div class="dr"><time>${fT(l.enter)}</time><span>${tl(l.id)} · ${esc(l.pad)}<br><span class="small mut">${n1(l.net||l.t)} t${l.grade?' '+l.grade:''}${e&&e.trc?` · ${e.trc.k}/${e.trc.n} tracers`:''}</span></span><span>${howPill(e&&e.how)}</span></div>`;}).join('')||'<div class="empty">Nothing here right now.</div>'}`;
@@ -670,16 +672,16 @@ function loadDetail(l){
   const F=FARMS[l.farm],h=l.hist,ok=h.filter(e=>['rfid','logged','tracer'].includes(e.how)).length;
   const T=(l.tr||[]).map(id=>S.tracers[id]),foreign=T.filter(x=>x.pad!==l.pad).length;
   return`<section class="card" style="margin-top:12px"><h2>${l.id}</h2><p>${esc(F.name)}, ${esc(l.pad)} · ${l.grade||'not graded yet'} · ${n2(l.net||l.t)} t</p><p class="small">${l.lost?`<span class="pill p-crit">${esc(l.lost)}</span>`:`Now at stage ${l.done?'14 (consumed)':l.stage+', '+ST[l.stage].sh}`}. ${Math.round(ok/h.length*100)}% of ${h.length} stages passed are confirmed by a read or record.</p>
-  ${T.length?`<h3>${plural(T.length,'tracer')} in this load</h3>${foreign?`<p class="small">${foreign} came from other paddocks: grain blended in storage and the tracers moved with it.</p>`:''}${T.map(x=>`<div class="dr"><span class="mut">${I('tracer',18)}</span><span><b>${x.id}</b> · engraved ${x.eng}<br><span class="epc">${x.epc}</span><br><span class="small mut">${esc(x.pad)}, ${esc(FARMS[x.farm].name)}</span></span><span class="small r">${Object.keys(x.seen).map(s=>'RD-'+String(s).padStart(2,'0')).join('<br>')}</span></div>`).join('')}`:'<p class="small"><span class="pill p-crit">No tracers</span> The doser did not dose this load.</p>'}
+  ${T.length?`<h3>${plural(T.length,'tracer')} in this load</h3>${foreign?`<p class="small">${foreign} came from other paddocks: grain blended in storage and the tracers moved with it.</p>`:''}${T.map(x=>`<div class="dr"><span class="mut">${I('tracer',18)}</span><span><b>${x.id}</b> · engraved ${x.eng}<br><span class="epc">${x.epc}</span><br><span class="small mut">${esc(x.pad)}, ${esc(FARMS[x.farm].name)}</span></span><span class="small r">${Object.keys(x.seen).map(s=>dpName(s)).join('<br>')}</span></div>`).join('')}`:'<p class="small"><span class="pill p-crit">No tracers</span> The doser did not dose this load.</p>'}
   <h3>All 14 stages</h3><ol class="tl">${ST.slice(1).map((st,i)=>{const s=i+1,e=h.find(x=>x.s===s);if(!e)return`<li class="fut"><span class="n">${s}</span><span>${st.sh}</span></li>`;
-    return`<li><span class="n">${s}</span><span><b>${st.sh}</b> ${howPill(e.how)}<br><span class="small mut">${fDT(e.t)}</span><br>${esc(e.x)}${e.read?`<div class="x">${e.read.rd}: ${e.read.tags.map(t=>esc(t.name)).join(', ')||'vehicle tag missed'}${e.trc?` · ${e.trc.k} of ${e.trc.n} tracers`:''} · ${e.read.rssi} dBm</div>`:''}</span></li>`;}).join('')}</ol></section>`;
+    return`<li><span class="n">${s}</span><span><b>${st.sh}</b> ${howPill(e.how)}<br><span class="small mut">${fDT(e.t)}</span><br>${esc(e.x)}${e.read?`<div class="x">${rdN(e.read.rd)}: ${e.read.tags.map(t=>esc(t.name)).join(', ')||'vehicle tag missed'}${e.trc?` · ${e.trc.k} of ${e.trc.n} tracers`:''} · ${e.read.rssi} dBm</div>`:''}</span></li>`;}).join('')}</ol></section>`;
 }
 V.data=()=>{
   const t=S.ui.dt,q=(S.ui.q||'').trim().toLowerCase();let rows=[],csv=[];
-  if(t==='reads'){for(const r of S.reads.slice(-160).reverse()){for(const tg of r.tags)rows.push([r.t,r.rd,'Vehicle',tg.name,tg.epc,r.rssi,r.ant,r.lot]);for(const id of r.trs||[]){const x=S.tracers[id];rows.push([r.t,r.rd,'Tracer',`${id} (${x.pad})`,x.epc,r.rssi+(parseInt(id.slice(3),10)%7)-3,r.ant,r.lot]);}}
+  if(t==='reads'){for(const r of S.reads.slice(-160).reverse()){for(const tg of r.tags)rows.push([r.t,rdN(r.rd),'Vehicle',tg.name,tg.epc,r.rssi,r.ant,r.lot]);for(const id of r.trs||[]){const x=S.tracers[id];rows.push([r.t,rdN(r.rd),'Tracer',`${id} (${x.pad})`,x.epc,r.rssi+(parseInt(id.slice(3),10)%7)-3,r.ant,r.lot]);}}
     csv=[['time','reader','tag type','tag','epc','rssi_dbm','antenna','load'],...rows.map(r=>[new Date(r[0]).toISOString(),r[1],r[2],r[3],r[4],r[5],r[6],r[7]])];}
   else if(t==='loads'){rows=S.lots.slice(-200).reverse().map(l=>[l.hist[0].t,l.id,FARMS[l.farm].name,l.pad,l.grade||'',n2(l.net||l.t),l.done?'done':l.stage,(l.tr||[]).length]);csv=[['harvested','load','farm','paddock','grade','tonnes','stage','tracers'],...rows.map(r=>[new Date(r[0]).toISOString(),...r.slice(1)])];}
-  else if(t==='tracers'){rows=Object.values(S.tracers).slice(-250).reverse().map(x=>{const ks=Object.keys(x.seen),ls=ks.length?ks[ks.length-1]:null;return[x.ins,x.id,x.eng,x.pad,FARMS[x.farm].name,ls?'RD-'+String(ls).padStart(2,'0'):'',x.rec?'Recovered':'In grain',x.epc];});csv=[['dosed','tracer','engraved','paddock','farm','last reader','status','epc'],...rows.map(r=>[new Date(r[0]).toISOString(),...r.slice(1)])];}
+  else if(t==='tracers'){rows=Object.values(S.tracers).slice(-250).reverse().map(x=>{const ks=Object.keys(x.seen),ls=ks.length?ks[ks.length-1]:null;return[x.ins,x.id,x.eng,x.pad,FARMS[x.farm].name,ls?dpName(ls):'',x.rec?'Recovered':'In grain',x.epc];});csv=[['dosed','tracer','engraved','paddock','farm','last reader','status','epc'],...rows.map(r=>[new Date(r[0]).toISOString(),...r.slice(1)])];}
   else{rows=Object.values(S.assets).sort((a,b)=>(b.last||0)-(a.last||0)).map(a=>[a.last||0,a.name,a.type,a.epc,a.reads,a.lastRd]);csv=[['last seen','asset','type','epc','reads','last reader'],...rows.map(r=>[r[0]?new Date(r[0]).toISOString():'',...r.slice(1)])];}
   if(q){const f=r=>r.slice(1).join(' ').toLowerCase().includes(q);rows=rows.filter(f);csv=[csv[0],...csv.slice(1).filter(r=>r.join(' ').toLowerCase().includes(q))];}
   window._csv=csv;
@@ -694,14 +696,13 @@ V.data=()=>{
   <section class="card" style="padding-top:2px;padding-bottom:2px">${rows.slice(0,120).map(item).join('')||'<div class="empty" style="margin:12px 0">No rows match.</div>'}</section>`;
 };
 function settingsSheet(){
-  const rdList=['RD-06-A','RD-06-B','RD-06-C','RD-08','RD-10'];
   return`<div class="shh"><h2 style="margin:6px 0 0">Settings</h2><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
   <h3>Simulation</h3><div class="seg" role="group" aria-label="Speed">${[[1,'1 min/s'],[5,'5 min/s'],[15,'15 min/s'],[60,'1 h/s']].map(([v,n])=>`<button data-act="speed" data-id="${v}" aria-pressed="${S.speed===v}">${n}</button>`).join('')}</div>
   <button class="sw" role="switch" aria-checked="${S.auto}" data-act="auto"><span><b>Autopilot</b><br><span class="small mut">Call trains and load ships automatically</span></span><span class="k"></span></button>
   <button class="sw" role="switch" aria-checked="${S.random}" data-act="random"><span><b>Random faults</b><br><span class="small mut">About one fault every 9 simulated hours</span></span><span class="k"></span></button>
   <div class="row" style="margin-top:10px"><button class="btn" data-act="adv" data-id="60">+1 hour</button><button class="btn" data-act="adv" data-id="1440">+1 day</button></div>
   <h3>Inject a fault</h3><p class="small mut">The clock jumps ahead until the rule fires, then opens the alert.</p>
-  <div style="display:grid;gap:8px"><button class="btn" data-act="inj" data-f="misroute">Truck tips into the wrong bunker</button><button class="btn" data-act="inj" data-f="weak" data-arg="RD-08">RD-08 antenna fault</button><button class="btn" data-act="inj" data-f="off" data-arg="RD-10">RD-10 stops reading</button><button class="btn" data-act="inj" data-f="doser" data-arg="CB-1">Tracer doser jams on CB-1</button><button class="btn" data-act="inj" data-f="stuck">A truck goes missing</button><button class="btn" data-act="inj" data-f="mag" data-arg="CB-2">CB-2 magazine nearly empty</button></div>
+  <div style="display:grid;gap:8px"><button class="btn" data-act="inj" data-f="misroute">Truck tips into the wrong bunker</button><button class="btn" data-act="inj" data-f="weak" data-arg="RD-08">Bunker storage reader antenna fault</button><button class="btn" data-act="inj" data-f="off" data-arg="RD-10">Train loading reader stops reading</button><button class="btn" data-act="inj" data-f="doser" data-arg="CB-1">Tracer doser jams on CB-1</button><button class="btn" data-act="inj" data-f="stuck">A truck goes missing</button><button class="btn" data-act="inj" data-f="mag" data-arg="CB-2">CB-2 magazine nearly empty</button></div>
   <h3>Alert thresholds</h3>
   <label for="th_misplaced">Misplaced tracers in 24 h before a segregation alert</label><input id="th_misplaced" type="number" inputmode="numeric" min="1" max="50" value="${S.th.misplaced}">
   <label for="th_miss">Missed vehicle tags in 2 h at one reader</label><input id="th_miss" type="number" inputmode="numeric" min="1" max="20" value="${S.th.miss}">
@@ -898,8 +899,8 @@ document.addEventListener('change',async e=>{if(e.target.id!=='photoIn')return;c
 
 
 /* ---------- tracer dosing, paddock records, tracer detections ---------- */
-const DPN={2:'Chaser bin handheld',6:'Farm gate portal',8:'Bunker stacker',10:'Train load-out'};
-const dpName=s=>(DPN[s]||ST[s].sh)+' (RD-'+String(s).padStart(2,'0')+')';
+const DPN={2:'Chaser bin',6:'Farm gate',8:'Bunker storage',10:'Train loading'};
+const dpName=s=>DPN[s]||ST[s].sh;
 function journey(d){
   const st=Object.keys(S.plan).map(Number).sort((a,b)=>a-b),rows=st.map(s=>{const ts=d.T.map(x=>x.seen[s]).filter(Boolean);return ts.length?[s,Math.min(...ts),Math.max(...ts),ts.length]:null;}).filter(Boolean);
   if(!rows.length)return'';
