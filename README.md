@@ -39,3 +39,13 @@ Open the site in Chrome on Android, then **⋮ > Add to home screen > Install** 
 - The team log is public to anyone with the site link, and photos are stored as public Blob URLs with unguessable names. Fine for a demo; add sign-in before real use.
 - To clear the team log, delete the `logs/` and `photos/` files in the Blob store on Vercel.
 - Every push to `main` redeploys automatically.
+
+## Password lock (private, in-house use)
+
+`middleware.js` locks the whole site (pages, files and `/api`) behind a team password.
+
+1. Vercel → project **grain-trace** → Settings → Environment Variables → add `APP_PASSWORD` (Production) with the team password.
+2. Deployments → latest → ⋯ → **Redeploy**.
+
+Users sign in once per device and stay signed in for a year (cookie `gt_auth`). Changing `APP_PASSWORD` and redeploying signs everyone out.
+With no `APP_PASSWORD` set, the site is open to anyone with the link. The password is never stored in this (public) repo.

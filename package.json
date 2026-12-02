@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Grain Trace concept demo: installable web app with offline field logs, photo sync and alert notifications.",
   "dependencies": {
-    "@vercel/blob": "latest"
+    "@vercel/blob": "latest",
+    "@vercel/functions": "latest"
   }
 }
