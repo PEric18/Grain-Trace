@@ -235,7 +235,93 @@ textarea{min-height:76px;resize:vertical}
 .toast{position:absolute;left:50%;bottom:calc(76px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:500;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:calc(100% - 32px);font-size:14px}
 .toast.on{opacity:1}
 .note{font-size:13px;color:var(--mut);margin-top:14px}
-@media(prefers-reduced-motion:reduce){.rf.live{animation:none}.ban,.sw .k::after{transition:none}}
+
+/* ---------- motion & fun ---------- */
+.bar{position:relative;overflow:hidden}
+.bar>*{position:relative;z-index:1}
+.bar .crop{position:absolute;left:0;right:0;bottom:-2px;height:20px;z-index:0;opacity:.14;pointer-events:none}
+.crop i{position:absolute;bottom:0;width:2px;background:#e6b23a;transform-origin:bottom;animation:swy 3.2s ease-in-out infinite alternate}
+.crop i::before{content:"";position:absolute;left:-3px;top:-9px;width:8px;height:12px;border-radius:50%;background:#e6b23a}
+@keyframes swy{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:11;overflow:hidden}
+#fx .gr{position:absolute;left:0;top:0;width:13px;height:9px;margin:-4.5px 0 0 -6.5px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff1c4,#e2a52a 55%,#a86f0b);border:1px solid #7a520a;box-shadow:0 0 10px 2px rgba(230,178,58,.85)}
+#fx .gr.tag{width:13px;height:9px;border-radius:3px;background:#3d8fd1;border-color:#0f4c75;box-shadow:0 0 10px 2px rgba(61,143,209,.9)}
+#fx .ring{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid #3d8fd1}
+.flow .lh,.flow .lv{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.6) 0 6px,transparent 6px 14px);background-size:28px 100%;animation:belt 1.2s linear infinite;animation-play-state:var(--ps,paused)}
+.flow .lv{background-image:repeating-linear-gradient(180deg,rgba(255,255,255,.6) 0 6px,transparent 6px 14px);background-size:100% 28px;animation-name:beltv}
+.flow .lh.sea{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.6) 0 6px,transparent 6px 14px),linear-gradient(90deg,var(--tant),var(--sea) 40%,var(--sea) 70%,var(--platet));background-size:28px 100%,100% 100%;animation-name:beltsea}
+@keyframes belt{to{background-position:28px 0}}@keyframes beltv{to{background-position:0 28px}}@keyframes beltsea{to{background-position:28px 0,0 0}}
+.fs{overflow:hidden;isolation:isolate;animation:tpop .5s cubic-bezier(.2,.8,.2,1.3) both;animation-delay:calc(var(--ve,-9s) + var(--i,0) * 35ms)}
+@keyframes tpop{from{opacity:0;transform:scale(.7)}}
+.fs .fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--f,0) * 100%);z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--zc) 34%,transparent),color-mix(in srgb,var(--zc) 14%,transparent))}
+.fs .fill::before{content:"";position:absolute;left:0;top:-6px;width:400px;height:7px;background:radial-gradient(circle at 10px 8px,color-mix(in srgb,var(--zc) 34%,transparent) 7px,transparent 7.5px) 0 0/20px 7px repeat-x;animation:wave 2.4s linear infinite;animation-delay:var(--wd,0s);animation-play-state:var(--ps,paused)}
+@keyframes wave{to{transform:translateX(-200px)}}
+.fs .fi.busy{animation:bob 1.8s ease-in-out infinite;animation-delay:var(--wd,0s);animation-play-state:var(--ps,paused)}
+.fs .fi.busy.mv{animation-name:jig;animation-duration:.6s}
+@keyframes bob{50%{transform:translateY(-3px) rotate(-5deg)}}
+@keyframes jig{25%{transform:translate(-1.5px,-1px)}75%{transform:translate(1.5px,0)}}
+#view>*{animation:vin .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--ve,-9s)}
+@keyframes vin{from{opacity:0;transform:translateY(12px)}}
+.ob i,.hbr .tr i{animation:grow 1.1s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--ve,-9s) + .2s)}
+@keyframes grow{from{width:0}}
+.kp b.bump{animation:bump .5s ease-out}
+@keyframes bump{40%{transform:scale(1.12);color:var(--goldt)}}
+.tab.ring .pi svg{animation:ding .9s both;animation-delay:var(--rd,0s);transform-origin:50% 10%}
+@keyframes ding{10%,30%,50%{transform:rotate(16deg)}20%,40%{transform:rotate(-16deg)}60%,100%{transform:none}}
+#intro{position:absolute;inset:0;z-index:90;background:linear-gradient(180deg,#17211c 0%,#24372c 52%,#9a7420 100%);display:grid;place-items:center;overflow:hidden;transition:opacity .6s;cursor:pointer}
+#intro.out{opacity:0;pointer-events:none}
+#intro .ttl{position:relative;z-index:2;text-align:center;color:#fff;margin-top:-30%}
+#intro .ttl b{display:block;font:800 46px/1 var(--disp);letter-spacing:.03em;white-space:nowrap}
+#intro .ttl b span{display:inline-block;animation:drop .7s cubic-bezier(.2,.8,.2,1.5) both}
+@keyframes drop{from{transform:translateY(-50px) rotate(-8deg);opacity:0}}
+#intro .ttl small{display:block;color:#f0c55e;letter-spacing:.32em;font-weight:800;font-size:12px;margin-top:12px;animation:fin .6s 1.1s both}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}}
+#intro .sun{position:absolute;left:50%;bottom:30%;width:220px;height:220px;margin-left:-110px;border-radius:50%;background:radial-gradient(circle,#ffe39a 0%,#f7c24d 40%,rgba(247,194,77,0) 70%);animation:sunup 2.2s ease-out both}
+@keyframes sunup{from{transform:translateY(80px);opacity:0}}
+#intro .wf{position:absolute;left:0;right:0;bottom:0;height:42%}
+#intro .wf i{position:absolute;bottom:0;width:3px;border-radius:2px;background:linear-gradient(#f0c55e,#a8781f);transform-origin:bottom;animation:swy 2.6s ease-in-out infinite alternate,sprout 1.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sprout{from{height:0}}
+#intro .wf i::before{content:"";position:absolute;left:-5px;top:-22px;width:13px;height:26px;border-radius:50%;background:repeating-linear-gradient(170deg,#f3d27a 0 4px,#d9a73a 4px 7px)}
+#intro .hv{position:absolute;bottom:31%;left:-170px;width:150px;z-index:1;animation:hdrive 2.8s .2s linear both;filter:drop-shadow(0 6px 6px rgba(0,0,0,.3))}
+@keyframes hdrive{to{transform:translateX(780px)}}
+#intro .skip{position:absolute;bottom:calc(18px + var(--sab));left:0;right:0;text-align:center;z-index:3;color:#fff;opacity:.6;font-size:13px}
+.rig{position:relative;border-radius:16px;background:linear-gradient(180deg,#d8ebf7 0%,#f4ecd6 68%,#cdb37a 100%);margin:0 0 12px;overflow:hidden;border:1px solid var(--line)}
+.rig svg{display:block;width:100%;height:auto}
+.rig .heap,.rig .mfill,.rig .tg,.rig .wh{transform-box:fill-box}
+.rig .heap{transform-origin:50% 100%}
+.rig .mfill{transform-origin:50% 100%;transform:scaleY(var(--m1,.3))}
+.rig.go .heap{animation:empty 3s ease-in-out both;animation-delay:var(--e)}
+@keyframes empty{0%{transform:scaleY(1)}40%,62%{transform:scaleY(.12)}100%{transform:scaleY(1)}}
+.rig.go .mfill{animation:mfill 2.4s ease-in-out both;animation-delay:var(--e)}
+@keyframes mfill{0%{transform:scaleY(var(--m0,.2))}55%,100%{transform:scaleY(var(--m1,.3))}}
+.rig .stream{stroke-dasharray:4 7;opacity:0}
+.rig.go .stream{animation:stream 1.6s linear both,sflow .35s linear infinite;animation-delay:var(--e),0s}
+@keyframes stream{0%,6%{opacity:0}12%,85%{opacity:1}100%{opacity:0}}
+@keyframes sflow{to{stroke-dashoffset:-11}}
+.rig .tg{transform-origin:center}
+.rig .tg.pop{animation:tgpop .55s cubic-bezier(.2,.8,.2,1.6) both;animation-delay:var(--e)}
+@keyframes tgpop{from{transform:scale(0)}}
+.rig .tg.toss{animation:toss .85s cubic-bezier(.3,.1,.3,1) both;animation-delay:calc(var(--e) + var(--k,0s))}
+@keyframes toss{0%{transform:translate(var(--tx),var(--ty)) rotate(0)}50%{transform:translate(calc(var(--tx) * .5),calc(var(--ty) * .5 - 34px)) rotate(200deg)}100%{transform:none}}
+.rig .tg.ride{animation:ride 1.5s ease-in both;animation-delay:calc(var(--e) + .15s + var(--k,0s))}
+@keyframes ride{0%{transform:none;opacity:1}70%{transform:translate(133px,-12px);opacity:1}100%{transform:translate(138px,22px);opacity:0}}
+.rig .beam{opacity:0}
+.rig.scan .beam{animation:beam .8s both;animation-delay:var(--e)}
+@keyframes beam{0%,100%{opacity:0}25%,60%{opacity:.95}}
+.rig .wh{transform-origin:center}
+.rig.go .wh{animation:spin .9s linear 2;animation-delay:var(--e)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rig .bst{position:absolute;left:82%;top:26%}
+.rig .bst i{position:absolute;width:7px;height:5px;margin:-2px;border-radius:50%;background:#e2a52a;opacity:0}
+.rig.go .bst i{animation:burst 1.1s ease-out both;animation-delay:calc(var(--e) + 1.2s)}
+.rig .bst i:nth-child(3n){background:#3d8fd1;border-radius:2px}
+@keyframes burst{0%{opacity:0}8%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(300deg)}}
+.rig .stamp{position:absolute;left:10px;top:10px;padding:6px 10px;border-radius:10px;background:#16201b;color:#f0c55e;font:800 15px/1 var(--disp);letter-spacing:.04em;opacity:0}
+.rig.go .stamp{animation:stampin 2s both;animation-delay:calc(var(--e) + 1.5s)}
+@keyframes stampin{0%{opacity:0;transform:scale(1.8) rotate(-8deg)}15%{opacity:1;transform:rotate(-3deg)}85%{opacity:1;transform:rotate(-3deg)}100%{opacity:0;transform:rotate(-3deg)}}
+.rig .cap{position:absolute;right:10px;bottom:6px;font-size:12px;font-weight:700;color:#4b3c15}
+@media(prefers-reduced-motion:reduce){.rf.live{animation:none}.ban,.sw .k::after{transition:none}
+  #view>*,.fs,.flow .lh,.flow .lv,.fs .fill::before,.fs .fi.busy,.ob i,.hbr .tr i,.crop i,.rig *,.kp b.bump,.tab.ring .pi svg{animation:none!important}#intro{display:none}}
 </style>
 </head>
 <body>
@@ -250,7 +336,9 @@ textarea{min-height:76px;resize:vertical}
   <main id="view"><p class="sub">Building sample history…</p></main>
   <nav class="tabs" id="tabs" aria-label="Sections"></nav>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sh" id="shIn"></div></div>
+  <div id="fx" aria-hidden="true"></div>
   <button class="ban" id="ban" aria-live="polite"></button>
+  <div id="intro" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
 </div>
@@ -259,6 +347,8 @@ textarea{min-height:76px;resize:vertical}
 const MIN=6e4,HR=36e5,DAY=864e5,KEY='graintrace-demo-v1';
 const P=s=>Date.parse('2026-'+s+':00+10:00');
 const T0=P('11-30T14:20');
+const FX={mv:[],alertAt:0,viewAt:Date.now(),kp:{},kpView:''};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmT=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const fmD=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short',day:'numeric',month:'short'});
 const fmH=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',hour:'numeric',hourCycle:'h23'});
@@ -429,6 +519,7 @@ function mix(A,B,f){
 }
 const cellFor=g=>'Bunker B'+(GRADES.indexOf(g)+1)+' ('+g+')';
 function enter(l,s){
+  if(l.stage&&l.stage!==s&&!S.seeding&&FX.mv.length<40)FX.mv.push([l.stage,s]);
   l.stage=s;l.enter=S.now;const e={s,t:S.now},F=FARMS[l.farm];
   if(s===1){e.how='logged';e.x=`Harvested by ${l.header} at ${F.name}, ${l.pad}. Yield monitor: ${l.t} t`;}
   else if(s===2){dose(l,l.ids||null);delete l.ids;e.x=`${l.header} unloaded into chaser bin ${l.cb}. ${l.notr?'No tracers scanned':'Operator scanned '+l.tr.join(' and ')+' on the handheld, registered to '+l.pad+', and tossed them on the load'}`;read(l,e,[l.header]);}
@@ -554,7 +645,7 @@ function share(title,text){
 
 /* ---------- UI helpers ---------- */
 function toast(x){const t=$('toast');t.textContent=x;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600);}
-function banner(a){const b=$('ban');b.className='ban '+a.sev;b.innerHTML=`<span class="ic">${I(a.sev==='info'?'info':'alert')}</span><span><b>${a.sev==='crit'?'Critical alert':a.sev==='warn'?'Warning':'Notice'} · ${a.id}</b>${esc(a.title)}</span>`;b.dataset.id=a.id;b.classList.add('on');clearTimeout(banner.h);banner.h=setTimeout(()=>b.classList.remove('on'),6000);}
+function banner(a){FX.alertAt=Date.now();const b=$('ban');b.className='ban '+a.sev;b.innerHTML=`<span class="ic">${I(a.sev==='info'?'info':'alert')}</span><span><b>${a.sev==='crit'?'Critical alert':a.sev==='warn'?'Warning':'Notice'} · ${a.id}</b>${esc(a.title)}</span>`;b.dataset.id=a.id;b.classList.add('on');clearTimeout(banner.h);banner.h=setTimeout(()=>b.classList.remove('on'),6000);}
 const atStage=s=>S.lots.filter(l=>!l.done&&l.stage===s);
 const openAlerts=()=>S.alerts.filter(a=>a.status!=='resolved');
 const SEVN={crit:'Critical',warn:'Warning',info:'Notice'};
@@ -578,8 +669,10 @@ const kt=v=>v>=9950?n1(v/1000).replace('.0','')+'k t':n0(v)+' t';
 function flowsheet(){
   const oa=openAlerts();
   const tiles=ST.slice(1).map((st,i)=>{const s=i+1,ls=atStage(s),t=ls.reduce((a,l)=>a+(l.net||l.t),0),bad=S.plan[s]&&oa.some(a=>a.where&&a.where.startsWith('Stage '+s+','));
-    return`<button class="fs z-${st.z}" style="grid-column:${POS[s][0]};grid-row:${POS[s][1]}" data-act="stage" data-id="${s}" aria-label="${s}. ${st.n}, ${tt(t)}"><span class="fn">${s}</span>${S.plan[s]?`<span class="fr${bad?' bad':''}${S.pulse[s]?' live':''}">${I('rfid',12)}</span>`:''}<span class="fi">${I(st.ic,24)}</span><span class="fl">${SHORT[s]}</span><span class="ft">${kt(t)}</span></button>`;}).join('');
-  return`<section class="flow" aria-label="Process flowsheet"><span class="lh" style="grid-row:1"></span><span class="lv" style="grid-column:5;grid-row:2"></span><span class="lh site" style="grid-row:3"></span><span class="lv site" style="grid-column:1;grid-row:4"></span><span class="lh sea" style="grid-row:5"></span>${tiles}</section>
+    const f=t>0?Math.min(.92,.14+.78*Math.min(1,Math.log10(1+t)/4.4)):0;
+    return`<button class="fs z-${st.z}" style="grid-column:${POS[s][0]};grid-row:${POS[s][1]};--i:${i};--f:${f.toFixed(3)}" data-act="stage" data-id="${s}" aria-label="${s}. ${st.n}, ${tt(t)}">${f?'<span class="fill"></span>':''}<span class="fn">${s}</span>${S.plan[s]?`<span class="fr${bad?' bad':''}${S.pulse[s]?' live':''}">${I('rfid',12)}</span>`:''}<span class="fi${t>0?' busy':''}${st.ic==='truck'||st.ic==='train'?' mv':''}">${I(st.ic,24)}</span><span class="fl">${SHORT[s]}</span><span class="ft">${kt(t)}</span></button>`;}).join('');
+  const ph=`animation-delay:${-(Date.now()%1200)/1000}s`;
+  return`<section class="flow" aria-label="Process flowsheet" style="--ps:${S.run?'running':'paused'};--wd:${-(Date.now()%2400)/1000}s"><span class="lh" style="grid-row:1;${ph}"></span><span class="lv" style="grid-column:5;grid-row:2;${ph}"></span><span class="lh site" style="grid-row:3;${ph}"></span><span class="lv site" style="grid-column:1;grid-row:4;${ph}"></span><span class="lh sea" style="grid-row:5;${ph}"></span>${tiles}</section>
   <p class="small mut" style="margin:6px 2px 14px"><span class="frk">${I('rfid',12)}</span> RFID reader · tap a stage for detail</p>`;
 }
 V.home=()=>{
@@ -730,15 +823,62 @@ function render(force){
   if(typeof netStrip==='function'&&OUT)netStrip();
   $('mode').textContent=S.run?`Simulation running · ${S.speed>=60?S.speed/60+' h':S.speed+' min'}/s`:'Simulation paused';
   const oa=openAlerts().length;
-  $('tabs').innerHTML=TABS.map(([k,n,ic])=>`<button class="tab" data-act="go" data-id="${k}"${S.ui.view===k?' aria-current="page"':''}><span class="pi">${I(ic,22)}</span>${n}${k==='alerts'&&oa?`<span class="bd">${oa}</span>`:''}</button>`).join('');
+  const rg=(Date.now()-FX.alertAt)/1000;
+  $('tabs').innerHTML=TABS.map(([k,n,ic])=>`<button class="tab${k==='alerts'&&rg<1.2?' ring':''}" style="--rd:${-rg}s" data-act="go" data-id="${k}"${S.ui.view===k?' aria-current="page"':''}><span class="pi">${I(ic,22)}</span>${n}${k==='alerts'&&oa?`<span class="bd">${oa}</span>`:''}</button>`).join('');
   const ae=document.activeElement,busy=ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
   if(!force&&(busy||ptr))return;
   if(!V[S.ui.view])S.ui.view='home';
-  if(!sheetKind||force)$('view').innerHTML=V[S.ui.view]();
-  S.pulse={};
+  $('view').style.setProperty('--ve',(-(Date.now()-FX.viewAt)/1000).toFixed(3)+'s');
+  if(!sheetKind||force){$('view').innerHTML=V[S.ui.view]();fxKpi();}
+  const pul=S.pulse;S.pulse={};fxSpawn(pul);
 }
+/* ---------- effects: grain in motion between stages, reader pings, counting figures ---------- */
+function fxSpawn(pul){
+  const fx=$('fx');
+  if(RM||S.ui.view!=='home'||sheetKind||document.hidden||!fx){FX.mv.length=0;return;}
+  const app=$('app').getBoundingClientRect(),c=el=>{const r=el.getBoundingClientRect();return[r.left-app.left+r.width/2,r.top-app.top+r.height/2];};
+  const tile=s=>document.querySelector('#view .fs[data-id="'+s+'"]');
+  const seen=new Set();let n=0;
+  for(const[a,b]of FX.mv.splice(0)){
+    const k=a+'>'+b;if(n>=6||seen.has(k))continue;seen.add(k);const A=tile(a),B=tile(b);if(!A||!B)continue;n++;
+    const[x0,y0]=c(A),[x1,y1]=c(B),dur=950+Math.random()*350;
+    for(let j=0;j<5;j++){const g=document.createElement('i');g.className='gr'+(j===2?' tag':'');fx.append(g);
+      const mx=(x0+x1)/2+(Math.random()-.5)*20,my=Math.min(y0,y1)-22-Math.random()*26;
+      g.animate([{transform:`translate(${x0}px,${y0}px) scale(.5)`,opacity:0},{transform:`translate(${mx}px,${my}px) scale(1.2)`,opacity:1,offset:.5},{transform:`translate(${x1}px,${y1}px) scale(.7)`,opacity:.15}],{duration:dur,delay:j*90,easing:'ease-in-out',fill:'both'}).onfinish=()=>g.remove();}
+  }
+  for(const s of Object.keys(pul||{})){const T=tile(s);if(!T)continue;const[x,y]=c(T.querySelector('.fr')||T);
+    for(let j=0;j<2;j++){const r=document.createElement('i');r.className='ring';fx.append(r);
+      r.animate([{transform:`translate(${x}px,${y}px) scale(.3)`,opacity:.95},{transform:`translate(${x}px,${y}px) scale(2.8)`,opacity:0}],{duration:900,delay:j*260,easing:'ease-out',fill:'both'}).onfinish=()=>r.remove();}}
+}
+function fxKpi(){
+  if(FX.kpView!==S.ui.view){FX.kpView=S.ui.view;FX.kp={};}
+  document.querySelectorAll('#view .kp b').forEach((b,i)=>{
+    const txt=b.textContent,m=txt.match(/[\d,]+(\.\d+)?/);if(!m)return;
+    const num=parseFloat(m[0].replace(/,/g,'')),prev=FX.kp[i];FX.kp[i]=num;
+    if(RM||prev==null||prev===num)return;
+    const d=m[1]?m[1].length-1:0,comma=m[0].includes(','),pre=txt.slice(0,m.index),post=txt.slice(m.index+m[0].length),t0=performance.now();
+    const fmt=v=>comma?v.toLocaleString('en-AU',{minimumFractionDigits:d,maximumFractionDigits:d}):v.toFixed(d);
+    b.classList.add('bump');
+    const step=t=>{if(!b.isConnected)return;const k=Math.min(1,(t-t0)/650),v=prev+(num-prev)*(1-Math.pow(1-k,3));b.textContent=pre+fmt(v)+post;if(k<1)requestAnimationFrame(step);};
+    requestAnimationFrame(step);
+  });
+}
+function introPlay(){
+  const el=$('intro');if(!el)return;
+  let seen=false;try{seen=sessionStorage.getItem('gt-intro')==='1';sessionStorage.setItem('gt-intro','1');}catch(e){}
+  if(RM||seen){el.remove();return;}
+  let st='';for(let i=0;i<46;i++)st+=`<i style="left:${(i/46*100+Math.random()*1.5).toFixed(1)}%;height:${(60+Math.random()*110).toFixed(0)}px;animation-delay:-${(Math.random()*2.6).toFixed(2)}s;opacity:${(.7+Math.random()*.3).toFixed(2)}"></i>`;
+  el.innerHTML=`<div class="sun"></div><div class="wf">${st}</div>
+  <svg class="hv" viewBox="0 0 150 70"><rect x="38" y="20" width="70" height="30" rx="5" fill="#2f6b3c"/><rect x="88" y="6" width="26" height="22" rx="3" fill="#cfe8ff" stroke="#2f6b3c" stroke-width="3"/><rect x="4" y="38" width="40" height="10" rx="2" fill="#e0a526"/><rect x="58" y="10" width="10" height="12" fill="#2f6b3c"/><circle cx="58" cy="54" r="12" fill="#222"/><circle cx="58" cy="54" r="5" fill="#888"/><circle cx="104" cy="58" r="8" fill="#222"/><circle cx="104" cy="58" r="3" fill="#888"/></svg>
+  <div class="ttl"><b>${[...'GRAIN TRACE'].map((ch,i)=>`<span style="animation-delay:${(.25+i*.06).toFixed(2)}s">${ch===' '?'&nbsp;':ch}</span>`).join('')}</b><small>PADDOCK TO PLATE</small></div><div class="skip">Tap to skip</div>`;
+  el.classList.remove('out');
+  const end=()=>{el.classList.add('out');setTimeout(()=>el.remove(),700);};
+  el.addEventListener('click',end,{once:true});setTimeout(end,3000);
+}
+function cropStrip(){const b=document.querySelector('.bar');if(!b||b.querySelector('.crop'))return;let h='';for(let i=0;i<60;i++)h+=`<i style="left:${(i/60*100+Math.random()*1.2).toFixed(1)}%;height:${(6+Math.random()*10).toFixed(0)}px;animation-delay:-${(Math.random()*3.2).toFixed(2)}s"></i>`;
+  const d=document.createElement('div');d.className='crop';d.innerHTML=h;b.prepend(d);}
 let ptr=false;
-function go(v){if(v!==S.ui.view){hist.push(S.ui.view);if(hist.length>20)hist.shift();}S.ui.view=v;render(true);$('view').scrollTop=0;}
+function go(v){if(v!==S.ui.view){hist.push(S.ui.view);if(hist.length>20)hist.shift();FX.viewAt=Date.now();}S.ui.view=v;render(true);$('view').scrollTop=0;}
 function afterEvent(){if(S.fresh){const a=S.alerts.find(x=>x.id===S.fresh);S.fresh=null;if(a){banner(a);sysNotify(a);}}}
 const A={
   run(){S.run=!S.run;render(true);},
@@ -933,6 +1073,7 @@ V.dose=()=>{
   const last=S.ui.lastDose&&lot(S.ui.lastDose);
   const stp=(n,done,on,html)=>`<section class="card" style="${on?'':'opacity:.5'}"><div class="row" style="flex-wrap:nowrap;margin-bottom:8px"><span class="pill ${done?'p-ok':on?'p-warn':''}" style="min-width:28px;justify-content:center">${done?I('check',14):n}</span>${html}</div></section>`;
   return`<h1>Dose a chaser bin</h1>
+  ${rig(z)}
   <div class="chips">${HEADERS.map(x=>`<button class="chip" data-act="dzCb" data-id="${x.cb}" aria-pressed="${z.cb===x.cb}">${x.cb} · ${x.id}</button>`).join('')}</div>
   <section class="card"><div class="row" style="flex-wrap:nowrap"><span style="flex:1"><b>${esc(p)}</b> · ${esc(FARMS[f].name)}<br><span class="small mut">From ${h.id} GPS ${P.gps[0]}, ${P.gps[1]} · 20 t load</span></span><button class="btn" data-act="paddock" data-id="${esc(pk)}">Record</button></div></section>
   ${stp(1,z.ids.length>=2,true,`<span style="flex:1"><b>Scan 2 tracers</b> past the handheld reader</span>`)}
@@ -943,24 +1084,57 @@ V.dose=()=>{
   <button class="btn gold w" data-act="dzGo"${z.tossed?'':' disabled'}>${I('check',18)}Transfer and record</button>
   ${last?`<section class="card" style="margin-top:12px;background:var(--seas);border:0"><b>${last.id} recorded</b><p class="small" style="margin:4px 0 0">${last.tr.join(' and ')} registered to ${esc(last.pad)} at ${fT(last.hist[0].t)}. ${OUT.find(o=>o.ref===last.id&&o.status==='synced')?'Saved to the database.':'Saved on this phone, syncing to the database.'}</p><button class="lnk small" data-act="traceLoad" data-id="${last.id}">Follow this load</button></section>`:''}`;
 };
+function rig(z){
+  const fx=S.ui.dzFx||{},e=(Date.now()-(fx.at||0))/1000,act=fx.k&&e<(fx.k==='go'?5:1.6)?fx.k:'';
+  const H=[[196,20],[210,30]],P=[[112,37],[130,34]],m1=S.ui.mb||.3,m0=fx.k==='go'?(fx.m0||.2):m1;
+  const tag=(x,y,cls,st)=>`<g class="tg ${cls}" style="${st||''}"><rect x="${x-7}" y="${y-5}" width="14" height="10" rx="2.5" fill="#3d8fd1" stroke="#0f4c75" stroke-width="1"/><circle cx="${x}" cy="${y}" r="2" fill="#fff"/></g>`;
+  let tags='';
+  if(act==='go'){tags=P.map(([x,y],i)=>tag(x,y,'ride',`--k:${i*.12}s`)).join('');}
+  else z.ids.forEach((id,i)=>{
+    if(z.tossed){const[hx,hy]=H[i],[px,py]=P[i];tags+=tag(px,py,act==='toss'?'toss':'',`--tx:${hx-px}px;--ty:${hy-py}px;--k:${i*.14}s`);}
+    else{const[hx,hy]=H[i];tags+=tag(hx,hy,act==='scan'&&i===z.ids.length-1?'pop':'');}
+  });
+  const bits=Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2,r=34+(i*37)%26;return`<i style="--dx:${(Math.cos(a)*r).toFixed(0)}px;--dy:${(Math.sin(a)*r-18).toFixed(0)}px"></i>`;}).join('');
+  return`<div class="rig ${act}" style="--e:${-e}s;--m0:${m0};--m1:${m1}" aria-hidden="true"><svg viewBox="0 0 320 124">
+   <path d="M0 104h320v20H0z" fill="#b89a5a"/><path d="M0 104h320" stroke="#8c7136" stroke-width="2"/>${Array.from({length:30},(_,i)=>`<path d="M${i*11+4} 104v-${4+(i*7)%6}" stroke="#d7bf7d" stroke-width="2"/>`).join('')}
+   <g><rect x="10" y="62" width="44" height="26" rx="4" fill="#2f6b3c"/><rect x="34" y="44" width="20" height="22" rx="3" fill="#cfe8ff" stroke="#2f6b3c" stroke-width="3"/><rect x="18" y="52" width="5" height="12" fill="#2f6b3c"/>
+     <g class="wh"><circle cx="22" cy="94" r="12" fill="#222"/><path d="M22 84v20M12 94h20" stroke="#666" stroke-width="2"/></g><g class="wh"><circle cx="48" cy="98" r="7" fill="#222"/><path d="M48 92v12M42 98h12" stroke="#666" stroke-width="1.6"/></g></g>
+   <path d="M54 84h22" stroke="#555" stroke-width="3"/>
+   <path class="heap" d="M76 54 Q120 18 166 54 Z" fill="#e2a52a" stroke="#b07a14" stroke-width="1.5"/>
+   <path d="M72 52h98l-10 42H82z" fill="#c0392b" stroke="#8e2a1f" stroke-width="2"/><text x="121" y="78" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${esc(z.cb)}</text>
+   <g class="wh"><circle cx="96" cy="98" r="10" fill="#222"/><path d="M96 89v18M87 98h18" stroke="#666" stroke-width="2"/></g><g class="wh"><circle cx="146" cy="98" r="10" fill="#222"/><path d="M146 89v18M137 98h18" stroke="#666" stroke-width="2"/></g>
+   <path d="M164 58 L238 26" stroke="#6d6d6d" stroke-width="7" stroke-linecap="round"/>
+   <path class="stream" d="M166 54 L238 24 L250 40" fill="none" stroke="#f0c55e" stroke-width="4" stroke-linecap="round"/>
+   <rect x="236" y="30" width="72" height="66" rx="4" fill="#24553a" stroke="#173a27" stroke-width="2"/>
+   <rect class="mfill" x="240" y="34" width="64" height="58" fill="#e2a52a"/><path d="M240 50h64M240 66h64M240 82h64" stroke="#173a27" stroke-opacity=".25"/>
+   <text x="272" y="26" text-anchor="middle" font-size="9" font-weight="800" fill="#24553a">MOTHER BIN</text>
+   <g class="wh"><circle cx="252" cy="100" r="8" fill="#222"/></g><g class="wh"><circle cx="292" cy="100" r="8" fill="#222"/></g>
+   <g transform="rotate(18 186 12)"><rect x="180" y="2" width="12" height="20" rx="3" fill="#16201b"/><rect x="182" y="5" width="8" height="7" rx="1" fill="#6cb2e0"/></g>
+   <path class="beam" d="M190 18 L${H[0][0]} ${H[0][1]} M190 18 L${H[1][0]} ${H[1][1]}" stroke="#6cb2e0" stroke-width="2" stroke-dasharray="3 3"/>
+   ${tags}</svg>
+   <div class="bst">${bits}</div>${act==='go'&&fx.id?`<div class="stamp">${esc(fx.id)} ✓ RECORDED</div>`:''}
+   <div class="cap">${z.tossed?'Tracers on the load':z.ids.length?`${z.ids.length} of 2 tracers scanned`:'Scan 2 tracers to start'}</div></div>`;
+}
+function rigTick(ms){clearTimeout(rigTick.h);rigTick.h=setTimeout(()=>{if(S.ui.view==='dose'&&!sheetKind&&!S.run)render(true);},ms);}
 function addScan(raw){
   const z=S.ui.dz;let id=String(raw||'').trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');if(!id)return;
   if(/^\d+$/.test(id))id='TC-'+id.padStart(5,'0');
   if(S.tracers[id]||z.ids.includes(id)){toast(`${id} is already registered`);return;}
-  z.ids.push(id);if(navigator.vibrate)try{navigator.vibrate(60);}catch(e){}render(true);const t=$('tscan');if(t)t.focus();
+  z.ids.push(id);S.ui.dzFx={k:'scan',at:Date.now()};if(navigator.vibrate)try{navigator.vibrate(60);}catch(e){}render(true);rigTick(1700);const t=$('tscan');if(t)t.focus();
 }
 Object.assign(A,{
   dzCb(d){S.ui.dz={cb:d.id,ids:[],tossed:false,pk:null};render(true);},
   simScan(){const z=S.ui.dz;let id;do{id='TC-'+String(S.seq.tc++).padStart(5,'0');}while(S.tracers[id]);addScan(id);},
-  dzToss(){S.ui.dz.tossed=true;render(true);},
+  dzToss(){S.ui.dz.tossed=true;S.ui.dzFx={k:'toss',at:Date.now()};render(true);rigTick(1300);},
   dzGo(){
     const z=S.ui.dz;if(!z.tossed||z.ids.length<2)return;const pk=z.pk||curPad(z.cb),[f,p]=pk.split('|'),h=HEADERS.find(x=>x.cb===z.cb);
     const l={id:'LD-'+S.seq.lot++,farm:f,pad:p,header:h.id,cb:z.cb,t:20,stage:0,hist:[],tr:[],ids:z.ids.slice(),manual:1};
     S.lots.push(l);enter(l,1);enter(l,2);enter(l,3);S.ui.lastDose=l.id;
+    {const m0=S.ui.mb||.3,m1=m0>=.85?.25:Math.round((m0+.15)*100)/100;S.ui.mb=m1;S.ui.dzFx={k:'go',at:Date.now(),m0,m1,id:l.id};}
     const g=S.tracers[l.tr[0]].gps,id='LG-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
     const x={id,kind:'Tracer dose',title:`Tracer dose · ${p}`,ref:l.id,note:`${l.tr.join(', ')} scanned on the ${z.cb} handheld and tossed on ${l.id} (20 t, ${p}, ${FARMS[f].name}). GPS ${g?g.join(', '):'n/a'}.`,device:S.device,loggedAt:Date.now(),offline:!isOnline(),photo:null,thumb:null,status:'queued'};
     OUT.unshift(x);DB.put(x).catch(()=>{});S.ui.dz={cb:z.cb,ids:[],tossed:false,pk:null};save();render(true);
-    toast(isOnline()?`${l.id} recorded and sent to the database`:`${l.id} recorded on this phone. Syncs when you have signal`);syncNow();},
+    toast(isOnline()?`${l.id} recorded and sent to the database`:`${l.id} recorded on this phone. Syncs when you have signal`);syncNow();rigTick(5200);},
   paddock(d){openSheet('paddock',d.id);},
   paddocks(){S.ui.tm='paddock';go('trace');}
 });
@@ -993,9 +1167,10 @@ setInterval(()=>{if(S)save();},20000);
 const start=async()=>{const l=await loadAsync();if(l){S=l;S.run=false;}else seed();
   if(!S.device)S.device='Phone '+Math.random().toString(36).slice(2,5).toUpperCase();
   try{OUT=((await DB.all())||[]).sort((a,b)=>b.loggedAt-a.loggedAt);}catch(e){OUT=[];}
+  cropStrip();introPlay();
   render(true);netStrip();initPWA();
   const qa=new URLSearchParams(location.search).get('alert');if(qa&&S.alerts.some(a=>a.id===qa))openSheet('alert',qa);
-  else if(!S.ui.seenShow){S.ui.seenShow=1;openSheet('showcase');}
+  else if(!S.ui.seenShow){S.ui.seenShow=1;setTimeout(()=>openSheet('showcase'),$('intro')&&!$('intro').classList.contains('out')?3200:0);}
   syncNow();fetchTeam();};
 setTimeout(start,20);
 }
