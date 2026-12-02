@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17211c">
+<title>Grain Trace Live</title>
+<link rel="manifest" href="/live/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* GRAIN TRACE LIVE: same look as the simulation, but every number comes from real scans, plus live weather.
+   VOICE work: a grain handler's phone app, checked in the ute or at the weighbridge
+   IDEA the paddock-to-plate flowsheet as a rail line diagram, with RFID tracers riding the grain
+   PICTURE the live station line on Flow, alert cards with next steps, tonnes-by-stage bars on Home
+   COLOUR eucalypt-black app bar, wheat gold for grain and farm, port blue for reads and sea, red for critical alerts
+   TYPE Big Shoulders Display (falls back to Android's condensed Roboto offline) for figures + system sans for text
+   LAYOUT one phone column: app bar, scrolling page, bottom tabs, bottom sheets; on a wide screen it sits in a phone frame */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1512);--ink:light-dark(#17211c,#e8eee9);--mut:light-dark(#55635b,#a3b3a9);--line:light-dark(#dde4de,#26322c);
+--panel:light-dark(#f3f5f1,#151f1a);--head:#17211c;--gold:light-dark(#d29514,#e6b23a);--goldt:light-dark(#835800,#f0c55e);--golds:light-dark(#fcf1d6,#33270b);
+--tan:light-dark(#f1e7d6,#2e271d);--tant:light-dark(#6b4f24,#e3c999);--sea:light-dark(#0f4c75,#6cb2e0);--seas:light-dark(#e3eef6,#10283a);
+--plate:light-dark(#f7e9e1,#33221b);--platet:light-dark(#8a3d17,#f0b08e);--bad:light-dark(#b42318,#ff8a7a);--bads:light-dark(#fdeceb,#3a1512);
+--disp:"Big Shoulders Display","sans-serif-condensed","Roboto Condensed","Arial Narrow",sans-serif;--sat:0px;--sab:0px}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+svg{flex:none}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:var(--panel);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button{font:inherit;color:inherit}
+#app{position:relative;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;max-width:760px;margin:0 auto;background:var(--bg);overflow:hidden}
+@media(min-width:900px){html:not(.native) #app{max-width:420px;height:calc(100% - 40px);margin:20px auto;border:9px solid var(--head);border-radius:34px;box-shadow:0 20px 50px rgb(0 0 0 / .2)}}
+.bar{background:var(--head);color:#eef3ef;display:flex;align-items:center;gap:8px;padding:calc(8px + var(--sat)) 8px 8px 16px}
+.bar .t{flex:1}
+.bar .t b{display:block;font:800 23px/1 var(--disp);letter-spacing:.01em}
+.bar .t span{font-size:13px;color:#b9c7be}
+.bar .clk{text-align:right;font-variant-numeric:tabular-nums}
+.bar .clk b{display:block;font:700 22px/1 var(--disp)}
+.bar .clk span{font-size:13px;color:#b9c7be}
+.ib{width:44px;height:44px;flex:none;border:0;border-radius:22px;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}
+.ib:active{background:#2d3f36}
+.ib.on{background:#e6b23a;color:#1b1404}
+main{overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 28px;-webkit-overflow-scrolling:touch}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--bg);padding:4px 4px calc(4px + var(--sab))}
+.tab{position:relative;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:56px;justify-content:center;font-size:13px;font-weight:600;color:var(--mut);cursor:pointer;border-radius:12px}
+.tab[aria-current=page]{color:var(--ink)}
+.tab[aria-current=page] .pi{background:var(--golds);color:var(--goldt)}
+.tab .pi{width:52px;height:28px;border-radius:14px;display:grid;place-items:center}
+.tab .bd{position:absolute;top:3px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;font-weight:700}
+.ib:focus-visible,.tab:focus-visible,.btn:focus-visible,.row-b:focus-visible,.chip:focus-visible,.sw:focus-visible,.lnk:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+h1{font:800 30px/1.05 var(--disp);margin:2px 0 4px;text-wrap:balance}
+h2{font:800 22px/1.1 var(--disp);margin:0 0 8px}
+h3{font-size:15px;margin:14px 0 6px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:14px}
+.small{font-size:13px}
+.mut{color:var(--mut)}
+p{margin:0 0 8px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:var(--bg)}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.kp div{background:var(--panel);border-radius:14px;padding:10px 12px}
+.kp b{display:block;font:800 27px/1.05 var(--disp);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kp span{font-size:13px;color:var(--mut)}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);background:var(--bg);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#1b1404}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.w{width:100%}
+.btn:disabled{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:20px;white-space:nowrap;background:var(--panel);color:var(--mut)}
+.p-crit{background:var(--bads);color:var(--bad)}
+.p-warn{background:var(--golds);color:var(--goldt)}
+.p-info{background:var(--seas);color:var(--sea)}
+.p-ok{background:var(--seas);color:var(--sea)}
+.p-tan{background:var(--tan);color:var(--tant)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.r{text-align:right}
+.lnk{background:none;border:0;padding:0;color:var(--sea);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.row-b{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer}
+.row-b:last-child{border-bottom:0}
+.row-b .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--golds);color:var(--goldt)}
+.row-b .ic.crit{background:var(--bads);color:var(--bad)}
+.row-b .ic.info,.row-b .ic.sea{background:var(--seas);color:var(--sea)}
+.row-b b{display:block;font-weight:650;line-height:1.3}
+.row-b small{display:block;font-size:13px;color:var(--mut)}
+.al-top{border-radius:16px;padding:14px;margin-bottom:12px;background:var(--bads);color:var(--ink)}
+.al-top.warn{background:var(--golds)}
+.al-top.info,.al-top.ok{background:var(--seas)}
+.al-top h2{display:flex;align-items:center;gap:8px}
+.hb{margin:6px 0 12px}
+.hbr{display:grid;grid-template-columns:7.6em minmax(0,1fr) 5.4em;gap:8px;align-items:center;padding:4px 0;font-size:14px;width:100%;border:0;background:none;text-align:left;cursor:pointer}
+.hbr .tr{height:16px;border-radius:4px;background:var(--panel);overflow:hidden}
+.hbr .tr i{display:block;height:100%;border-radius:4px;background:var(--gold)}
+.hbr.sea .tr i{background:var(--sea)}
+.hbr.site .tr i{background:var(--tant)}
+.hbr.dest .tr i{background:var(--platet)}
+.flow{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto 14px auto 14px auto;column-gap:6px;padding:10px 8px;border-radius:16px;background:var(--panel)}
+.flow .lh{grid-column:1/-1;align-self:center;height:4px;margin:0 10%;border-radius:2px;background:var(--gold)}
+.flow .lh.site,.flow .lv.site{background:var(--tant)}
+.flow .lh.sea{background:linear-gradient(90deg,var(--tant),var(--sea) 40%,var(--sea) 70%,var(--platet))}
+.flow .lv{justify-self:center;width:4px;background:var(--gold)}
+.fs{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px 7px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;min-height:92px}
+.fs:active{transform:scale(.97)}
+.fs .fn{position:absolute;top:4px;left:5px;font:800 13px/1 var(--disp);color:var(--mut)}
+.fs .fi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;margin-top:4px}
+.z-farm .fi{background:var(--golds);color:var(--goldt)}
+.z-site .fi{background:var(--tan);color:var(--tant)}
+.z-port .fi{background:var(--seas);color:var(--sea)}
+.z-dest .fi{background:var(--plate);color:var(--platet)}
+.fs .fl{font-size:12px;font-weight:650;line-height:1.15;text-align:center}
+.fs .ft{font:800 15px/1.1 var(--disp);white-space:nowrap}
+.fs .fr,.frk{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--sea);color:#fff}
+.frk{position:static;display:inline-grid;vertical-align:-4px}
+.fs .fr.bad{background:var(--bad)}
+.fs .fr.live{animation:ping 1s ease-out}
+.al-row{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:left;padding:12px 14px;margin-bottom:12px;border:0;border-radius:14px;background:var(--bads);color:var(--ink);cursor:pointer}
+.al-row.warn{background:var(--golds)}
+.al-row.ok,.al-row.info{background:var(--seas)}
+.al-row>span:first-child{color:var(--bad)}
+.al-row.warn>span:first-child{color:var(--goldt)}
+.al-row.ok>span:first-child,.al-row.info>span:first-child{color:var(--sea)}
+.al-row b{display:block}
+.al-row small{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al-row svg[width="0"]{display:none}
+.rh{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px}
+.rh div{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.rh b{font:800 20px/1 var(--disp)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sea);margin-right:6px}
+.dot.warn{background:var(--gold)}
+.dot.crit{background:var(--bad)}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.feed li:last-child{border-bottom:0}
+.feed time{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.zone{font-size:13px;font-weight:700;color:var(--mut);margin:14px 0 2px 56px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:8px 0;border:0;background:none;text-align:left;cursor:pointer;position:relative}
+.st .ln{position:relative;width:44px;height:100%;min-height:62px;display:grid;place-items:center}
+.st .ln::before{content:"";position:absolute;left:19px;top:-10px;bottom:-10px;width:6px;background:var(--zc)}
+.st:first-of-type .ln::before{top:50%}
+.st.last .ln::before{bottom:50%}
+.st .n{position:relative;width:40px;height:40px;border-radius:50%;background:var(--bg);border:4px solid var(--zc);display:grid;place-items:center;font:800 18px/1 var(--disp)}
+.st b{display:block;font-weight:650}
+.st small{display:block;font-size:13px;color:var(--mut)}
+.st .t{font:800 20px/1 var(--disp);white-space:nowrap;text-align:right}
+.z-farm{--zc:var(--gold)}
+.z-site{--zc:var(--tant)}
+.z-port{--zc:var(--sea)}
+.z-dest{--zc:var(--platet)}
+.rf{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:700;padding:1px 7px 1px 4px;border-radius:12px;background:var(--seas);color:var(--sea);margin-top:3px}
+.rf.live{animation:ping 1s ease-out}
+.rf.bad{background:var(--bads);color:var(--bad)}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--sea) 70%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+.seg{display:flex;gap:4px;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--panel);margin-bottom:12px;overflow-x:auto}
+.seg button{flex:1 0 auto;min-height:40px;padding:0 12px;border:0;border-radius:9px;background:none;font-weight:650;font-size:14px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 2px rgb(0 0 0 / .15)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.chip{flex:none;min-height:38px;padding:0 13px;border-radius:19px;border:1px solid var(--line);background:var(--bg);font-weight:650;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:10px 0 5px}
+input,select,textarea{font:16px system-ui,Roboto,sans-serif;min-height:46px;width:100%;padding:9px 12px;border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;text-align:left}
+.sw .k{flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative}
+.sw .k::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--bg);transition:transform .2s;box-shadow:0 1px 2px rgb(0 0 0 / .3)}
+.sw[aria-checked=true] .k{background:var(--sea)}
+.sw[aria-checked=true] .k::after{transform:translateX(18px)}
+.steps{list-style:none;margin:0;padding:0}
+.steps li button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;width:100%;text-align:left;border:0;background:none;padding:8px 0;cursor:pointer;font-size:14.5px}
+.steps .cb{width:24px;height:24px;border-radius:6px;border:2px solid color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center;color:transparent}
+.steps .d .cb{background:var(--sea);border-color:var(--sea);color:#fff}
+.steps .d span:last-child{color:var(--mut);text-decoration:line-through}
+.opt{display:flex;gap:10px;align-items:center;width:100%;min-height:48px;padding:8px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-align:left;cursor:pointer}
+.opt[aria-pressed=true]{border-color:var(--sea);box-shadow:inset 0 0 0 2px var(--sea)}
+.ev{margin:0;padding-left:18px;font-size:14px}
+.ev li{margin-bottom:4px}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:15px;top:16px;bottom:16px;width:2px;background:var(--line)}
+.tl li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;padding:6px 0;position:relative;font-size:14px}
+.tl .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:800 16px/1 var(--disp);background:var(--ink);color:var(--bg);z-index:1;box-shadow:0 0 0 3px var(--bg)}
+.tl li.fut{color:var(--mut)}
+.tl li.fut .n{background:var(--panel);color:var(--mut)}
+.tl .x{margin-top:3px;padding:5px 9px;border-radius:8px;background:var(--seas);color:var(--sea);font-size:13px;overflow-wrap:anywhere}
+.org{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.org:last-child{border-bottom:0}
+.ob{grid-column:1/-1;position:relative;height:20px;background:var(--panel);border-radius:5px}
+.ob i{position:absolute;inset:0 auto 0 0;background:var(--gold);border-radius:5px}
+.ob s{position:absolute;top:-3px;bottom:-3px;width:0;border-left:3px solid var(--ink)}
+.ob.sea i{background:var(--sea)}
+.org .v{text-align:right}
+.org .v b{font:800 22px/1 var(--disp)}
+.epc{font-family:ui-monospace,monospace;font-size:12.5px;color:var(--mut);overflow-wrap:anywhere}
+.dr{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dr:last-child{border-bottom:0}
+.dr time{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.empty{padding:20px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px}
+.sheet{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;justify-content:flex-end;background:rgb(0 0 0 / .4)}
+.sheet.on{display:flex}
+.sheet .sh{background:var(--bg);border-radius:22px 22px 0 0;max-height:92%;overflow-y:auto;overscroll-behavior:contain;padding:8px 16px calc(22px + var(--sab))}
+.sheet.full .sh{max-height:100%;height:100%;border-radius:0;padding-top:calc(10px + var(--sat))}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.shh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
+.x{width:44px;height:44px;flex:none;border-radius:22px;border:0;background:var(--panel);cursor:pointer;display:grid;place-items:center}
+.ban{position:absolute;left:10px;right:10px;top:calc(8px + var(--sat));z-index:12;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;padding:10px 12px;border-radius:16px;border:0;text-align:left;background:var(--bg);box-shadow:0 8px 26px rgb(0 0 0 / .28);transform:translateY(-140%);transition:transform .35s;cursor:pointer}
+.ban.on{transform:none}
+#net{display:none;align-items:center;gap:8px;padding:7px 16px;font-size:14px;font-weight:600;background:var(--golds);color:var(--goldt)}
+#net.on{display:flex}
+#net.ok{background:var(--seas);color:var(--sea)}
+#net button{margin-left:auto;min-height:34px;padding:0 12px;border-radius:17px;border:0;background:var(--bg);font-weight:700;cursor:pointer}
+.tab .pi{width:52px}
+.lg{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.lg:last-child{border-bottom:0}
+.lg .th{width:56px;height:56px;border-radius:10px;background:var(--panel);display:grid;place-items:center;color:var(--mut);overflow:hidden}
+.lg .th img{width:100%;height:100%;object-fit:cover}
+.lg b{font-weight:650}
+.lg small{display:block;font-size:13px;color:var(--mut)}
+.lg p{margin:3px 0 0;font-size:14px}
+.pv{position:relative;margin:10px 0;border-radius:14px;overflow:hidden;background:var(--panel)}
+.pv img{display:block;width:100%;max-height:260px;object-fit:cover}
+.pv button{position:absolute;top:8px;right:8px;background:rgb(0 0 0 / .55);color:#fff}
+.uc{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.uc .hd{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.uc .no{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--golds);color:var(--goldt);font:800 20px/1 var(--disp)}
+.uc h3{margin:0;font-size:17px}
+.uc .ben{background:var(--seas);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
+.uc ol{margin:6px 0 10px;padding-left:20px;font-size:14px}
+.uc ol li{margin-bottom:4px}
+.ban .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--bads);color:var(--bad)}
+.ban.warn .ic{background:var(--golds);color:var(--goldt)}
+.ban.info .ic{background:var(--seas);color:var(--sea)}
+.ban b{display:block;font-size:13px}
+.toast{position:absolute;left:50%;bottom:calc(76px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:500;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:calc(100% - 32px);font-size:14px}
+.toast.on{opacity:1}
+.note{font-size:13px;color:var(--mut);margin-top:14px}
+
+/* ---------- motion & fun ---------- */
+.bar{position:relative;overflow:hidden}
+.bar>*{position:relative;z-index:1}
+.bar .crop{position:absolute;left:0;right:0;bottom:-2px;height:20px;z-index:0;opacity:.14;pointer-events:none}
+.crop i{position:absolute;bottom:0;width:2px;background:#e6b23a;transform-origin:bottom;animation:swy 3.2s ease-in-out infinite alternate}
+.crop i::before{content:"";position:absolute;left:-3px;top:-9px;width:8px;height:12px;border-radius:50%;background:#e6b23a}
+@keyframes swy{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:11;overflow:hidden}
+#fx .gr{position:absolute;left:0;top:0;width:13px;height:9px;margin:-4.5px 0 0 -6.5px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff1c4,#e2a52a 55%,#a86f0b);border:1px solid #7a520a;box-shadow:0 0 10px 2px rgba(230,178,58,.85)}
+#fx .gr.tag{width:13px;height:9px;border-radius:3px;background:#3d8fd1;border-color:#0f4c75;box-shadow:0 0 10px 2px rgba(61,143,209,.9)}
+#fx .ring{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid #3d8fd1}
+.flow .lh,.flow .lv{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.6) 0 6px,transparent 6px 14px);background-size:28px 100%;animation:belt 1.2s linear infinite;animation-play-state:var(--ps,paused)}
+.flow .lv{background-image:repeating-linear-gradient(180deg,rgba(255,255,255,.6) 0 6px,transparent 6px 14px);background-size:100% 28px;animation-name:beltv}
+.flow .lh.sea{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.6) 0 6px,transparent 6px 14px),linear-gradient(90deg,var(--tant),var(--sea) 40%,var(--sea) 70%,var(--platet));background-size:28px 100%,100% 100%;animation-name:beltsea}
+@keyframes belt{to{background-position:28px 0}}@keyframes beltv{to{background-position:0 28px}}@keyframes beltsea{to{background-position:28px 0,0 0}}
+.fs{overflow:hidden;isolation:isolate;animation:tpop .5s cubic-bezier(.2,.8,.2,1.3) both;animation-delay:calc(var(--ve,-9s) + var(--i,0) * 35ms)}
+@keyframes tpop{from{opacity:0;transform:scale(.7)}}
+.fs .fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--f,0) * 100%);z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--zc) 34%,transparent),color-mix(in srgb,var(--zc) 14%,transparent))}
+.fs .fill::before{content:"";position:absolute;left:0;top:-6px;width:400px;height:7px;background:radial-gradient(circle at 10px 8px,color-mix(in srgb,var(--zc) 34%,transparent) 7px,transparent 7.5px) 0 0/20px 7px repeat-x;animation:wave 2.4s linear infinite;animation-delay:var(--wd,0s);animation-play-state:var(--ps,paused)}
+@keyframes wave{to{transform:translateX(-200px)}}
+.fs .fi.busy{animation:bob 1.8s ease-in-out infinite;animation-delay:var(--wd,0s);animation-play-state:var(--ps,paused)}
+.fs .fi.busy.mv{animation-name:jig;animation-duration:.6s}
+@keyframes bob{50%{transform:translateY(-3px) rotate(-5deg)}}
+@keyframes jig{25%{transform:translate(-1.5px,-1px)}75%{transform:translate(1.5px,0)}}
+#view>*{animation:vin .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--ve,-9s)}
+@keyframes vin{from{opacity:0;transform:translateY(12px)}}
+.ob i,.hbr .tr i{animation:grow 1.1s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--ve,-9s) + .2s)}
+@keyframes grow{from{width:0}}
+.kp b.bump{animation:bump .5s ease-out}
+@keyframes bump{40%{transform:scale(1.12);color:var(--goldt)}}
+.tab.ring .pi svg{animation:ding .9s both;animation-delay:var(--rd,0s);transform-origin:50% 10%}
+@keyframes ding{10%,30%,50%{transform:rotate(16deg)}20%,40%{transform:rotate(-16deg)}60%,100%{transform:none}}
+#intro{position:absolute;inset:0;z-index:90;background:linear-gradient(180deg,#17211c 0%,#24372c 52%,#9a7420 100%);display:grid;place-items:center;overflow:hidden;transition:opacity .6s;cursor:pointer}
+#intro.out{opacity:0;pointer-events:none}
+#intro .ttl{position:relative;z-index:2;text-align:center;color:#fff;margin-top:-30%}
+#intro .ttl b{display:block;font:800 46px/1 var(--disp);letter-spacing:.03em;white-space:nowrap}
+#intro .ttl b span{display:inline-block;animation:drop .7s cubic-bezier(.2,.8,.2,1.5) both}
+@keyframes drop{from{transform:translateY(-50px) rotate(-8deg);opacity:0}}
+#intro .ttl small{display:block;color:#f0c55e;letter-spacing:.32em;font-weight:800;font-size:12px;margin-top:12px;animation:fin .6s 1.1s both}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}}
+#intro .sun{position:absolute;left:50%;bottom:30%;width:220px;height:220px;margin-left:-110px;border-radius:50%;background:radial-gradient(circle,#ffe39a 0%,#f7c24d 40%,rgba(247,194,77,0) 70%);animation:sunup 2.2s ease-out both}
+@keyframes sunup{from{transform:translateY(80px);opacity:0}}
+#intro .wf{position:absolute;left:0;right:0;bottom:0;height:42%}
+#intro .wf i{position:absolute;bottom:0;width:3px;border-radius:2px;background:linear-gradient(#f0c55e,#a8781f);transform-origin:bottom;animation:swy 2.6s ease-in-out infinite alternate,sprout 1.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sprout{from{height:0}}
+#intro .wf i::before{content:"";position:absolute;left:-5px;top:-22px;width:13px;height:26px;border-radius:50%;background:repeating-linear-gradient(170deg,#f3d27a 0 4px,#d9a73a 4px 7px)}
+#intro .hv{position:absolute;bottom:31%;left:-170px;width:150px;z-index:1;animation:hdrive 2.8s .2s linear both;filter:drop-shadow(0 6px 6px rgba(0,0,0,.3))}
+@keyframes hdrive{to{transform:translateX(780px)}}
+#intro .skip{position:absolute;bottom:calc(18px + var(--sab));left:0;right:0;text-align:center;z-index:3;color:#fff;opacity:.6;font-size:13px}
+.rig{position:relative;border-radius:16px;background:linear-gradient(180deg,#d8ebf7 0%,#f4ecd6 68%,#cdb37a 100%);margin:0 0 12px;overflow:hidden;border:1px solid var(--line)}
+.rig svg{display:block;width:100%;height:auto}
+.rig .heap,.rig .mfill,.rig .tg,.rig .wh{transform-box:fill-box}
+.rig .heap{transform-origin:50% 100%}
+.rig .mfill{transform-origin:50% 100%;transform:scaleY(var(--m1,.3))}
+.rig.go .heap{animation:empty 3s ease-in-out both;animation-delay:var(--e)}
+@keyframes empty{0%{transform:scaleY(1)}40%,62%{transform:scaleY(.12)}100%{transform:scaleY(1)}}
+.rig.go .mfill{animation:mfill 2.4s ease-in-out both;animation-delay:var(--e)}
+@keyframes mfill{0%{transform:scaleY(var(--m0,.2))}55%,100%{transform:scaleY(var(--m1,.3))}}
+.rig .stream{stroke-dasharray:4 7;opacity:0}
+.rig.go .stream{animation:stream 1.6s linear both,sflow .35s linear infinite;animation-delay:var(--e),0s}
+@keyframes stream{0%,6%{opacity:0}12%,85%{opacity:1}100%{opacity:0}}
+@keyframes sflow{to{stroke-dashoffset:-11}}
+.rig .tg{transform-origin:center}
+.rig .tg.pop{animation:tgpop .55s cubic-bezier(.2,.8,.2,1.6) both;animation-delay:var(--e)}
+@keyframes tgpop{from{transform:scale(0)}}
+.rig .tg.toss{animation:toss .85s cubic-bezier(.3,.1,.3,1) both;animation-delay:calc(var(--e) + var(--k,0s))}
+@keyframes toss{0%{transform:translate(var(--tx),var(--ty)) rotate(0)}50%{transform:translate(calc(var(--tx) * .5),calc(var(--ty) * .5 - 34px)) rotate(200deg)}100%{transform:none}}
+.rig .tg.ride{animation:ride 1.5s ease-in both;animation-delay:calc(var(--e) + .15s + var(--k,0s))}
+@keyframes ride{0%{transform:none;opacity:1}70%{transform:translate(133px,-12px);opacity:1}100%{transform:translate(138px,22px);opacity:0}}
+.rig .beam{opacity:0}
+.rig.scan .beam{animation:beam .8s both;animation-delay:var(--e)}
+@keyframes beam{0%,100%{opacity:0}25%,60%{opacity:.95}}
+.rig .wh{transform-origin:center}
+.rig.go .wh{animation:spin .9s linear 2;animation-delay:var(--e)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rig .bst{position:absolute;left:82%;top:26%}
+.rig .bst i{position:absolute;width:7px;height:5px;margin:-2px;border-radius:50%;background:#e2a52a;opacity:0}
+.rig.go .bst i{animation:burst 1.1s ease-out both;animation-delay:calc(var(--e) + 1.2s)}
+.rig .bst i:nth-child(3n){background:#3d8fd1;border-radius:2px}
+@keyframes burst{0%{opacity:0}8%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(300deg)}}
+.rig .stamp{position:absolute;left:10px;top:10px;padding:6px 10px;border-radius:10px;background:#16201b;color:#f0c55e;font:800 15px/1 var(--disp);letter-spacing:.04em;opacity:0}
+.rig.go .stamp{animation:stampin 2s both;animation-delay:calc(var(--e) + 1.5s)}
+@keyframes stampin{0%{opacity:0;transform:scale(1.8) rotate(-8deg)}15%{opacity:1;transform:rotate(-3deg)}85%{opacity:1;transform:rotate(-3deg)}100%{opacity:0;transform:rotate(-3deg)}}
+.rig .cap{position:absolute;right:10px;bottom:6px;font-size:12px;font-weight:700;color:#4b3c15}
+@media(prefers-reduced-motion:reduce){.rf.live{animation:none}.ban,.sw .k::after{transition:none}
+  #view>*,.fs,.flow .lh,.flow .lv,.fs .fill::before,.fs .fi.busy,.ob i,.hbr .tr i,.crop i,.rig *,.kp b.bump,.tab.ring .pi svg{animation:none!important}#intro{display:none}}
+
+/* ---------- live weather ---------- */
+.tiny{font-size:12px}
+.wx{cursor:pointer;background:linear-gradient(160deg,var(--seas),var(--bg) 75%);position:relative;overflow:hidden}
+.wxt{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center}
+.wxv b{display:block;font:800 42px/1 var(--disp)}.wxv span{font-size:13px;color:var(--mut)}
+.wxp{text-align:right;display:flex;flex-direction:column;gap:2px;max-width:10em}
+.wxs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 8px}
+.wxs span{background:var(--panel);border-radius:12px;padding:6px 8px;font-weight:700;font-size:14px}
+.wxs small{display:block;font-weight:500;font-size:12px;color:var(--mut)}
+.arw{display:inline-block;font-style:normal}
+.hv{border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:13px}.hv b{display:block;font-size:14.5px}
+.hv.ok{background:color-mix(in srgb,#2f7d4a 16%,var(--bg));color:light-dark(#1d5a2c,#8fe0a6)}.hv.mid{background:var(--golds);color:var(--goldt)}.hv.no{background:var(--bads);color:var(--bad)}
+.rbars{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;align-items:end;height:48px}
+.rbars span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px}
+.rbars i{display:block;width:100%;height:calc(var(--p) * .3px + 2px);border-radius:3px 3px 0 0;background:#3d8fd1;opacity:calc(.35 + var(--p) / 150);animation:grow2 .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--ve,-9s) + .2s)}
+@keyframes grow2{from{height:0}}
+.rbars small{font-size:10px;color:var(--mut)}
+.days{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.days div{background:var(--panel);border-radius:12px;padding:8px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.days small{font-size:11px;color:var(--mut)}
+.wxi .wsun{transform-origin:32px 32px;animation:spin 14s linear infinite;animation-delay:var(--t,0s)}
+.wxi .wcl{animation:drift 4s ease-in-out infinite alternate;animation-delay:var(--t,0s)}
+@keyframes drift{to{transform:translateX(3px)}}
+.wxi .wdr path{animation:dropf 1s linear infinite}
+@keyframes dropf{0%{transform:translateY(-4px);opacity:0}30%{opacity:1}100%{transform:translateY(7px);opacity:0}}
+.wxi .wbolt{animation:flash 2.4s infinite;animation-delay:var(--t,0s)}
+@keyframes flash{0%,88%,100%{opacity:1}92%,96%{opacity:.15}}
+.ping-hero{position:relative;height:84px;display:grid;place-items:center;color:#fff;margin:4px 0 12px;border-radius:16px;background:radial-gradient(circle at 50% 50%,#0f4c75,#17211c);overflow:hidden}
+.ping-hero svg{position:relative;z-index:1}
+.ping-hero i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;border:2px solid #6cb2e0;opacity:0;animation:pingr 2.4s ease-out infinite}
+@keyframes pingr{0%{transform:scale(.6);opacity:.9}100%{transform:scale(3.4);opacity:0}}
+.livedot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#59d27d;margin-right:4px;animation:ldot 1.4s infinite}
+@keyframes ldot{50%{opacity:.3}}
+.seg button svg{vertical-align:-3px}
+@media(prefers-reduced-motion:reduce){.wxi *,.ping-hero i,.rbars i,.livedot{animation:none!important}.ping-hero i{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="t"><b>GRAIN TRACE <span class="livedot" style="vertical-align:4px"></span></b><span id="mode">Live</span></div>
+    <div class="clk"><b id="clk">--:--</b><span id="clkd"></span></div>
+    <button class="ib" data-act="settings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+  <div id="net" role="status" aria-live="polite"></div>
+  <main id="view"><p class="sub">Loading live data…</p></main>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sh" id="shIn"></div></div>
+  <div id="fx" aria-hidden="true"></div>
+  <button class="ban" id="ban" aria-live="polite"></button>
+  <div id="intro" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+</div>
+<script>
+{
+'use strict';
+const MIN=6e4,HR=36e5,DAY=864e5;
+const $=id=>document.getElementById(id);
+const FX={mv:[],pul:{},alertAt:0,viewAt:Date.now(),kp:{},kpView:''};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmT=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const fmD=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short',day:'numeric',month:'short'});
+const fmW=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',weekday:'short'});
+const fT=ms=>fmT.format(ms),fD=ms=>fmD.format(ms).replace(',',''),fDT=ms=>fD(ms)+', '+fT(ms);
+const ago=ms=>{const m=Math.round((Date.now()-ms)/MIN);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago';};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n0=v=>Math.round(v).toLocaleString('en-AU'),n1=v=>(+v).toLocaleString('en-AU',{minimumFractionDigits:1,maximumFractionDigits:1}),n2=v=>(+v).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tt=v=>n0(v)+' t';
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const V={};
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+const IC={home:'<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>',flow:'<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M8.3 6.2l7.4 4.6M8.3 17.8l7.4-4.6"/>',
+bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',data:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+combine:'<path d="M3 17h11v-6H8l-2 3H3z"/><path d="M14 11l3-4h4M1 13l2 2"/><circle cx="7" cy="18" r="2"/><circle cx="12.5" cy="18" r="1.5"/>',chaser:'<path d="M3 8h13l-1.5 7h-10z"/><circle cx="7" cy="17.5" r="2"/><circle cx="12" cy="17.5" r="2"/><path d="M16 12h5"/>',
+mother:'<path d="M4 5h16v6l-4 5H8l-4-5z"/><path d="M6 16v4M18 16v4M12 16v3"/>',auger:'<path d="M3 21L19 5M17 3l4 4M5 21h5M8 16l2 2M12 12l2 2"/>',silo:'<path d="M7 21V8a5 3 0 0 1 10 0v13"/><path d="M5 21h14M7 12h10M7 16h10"/>',
+truck:'<path d="M2 6h11v10H2zM13 9h4l3 3v4h-7z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',probe:'<path d="M9 3h6M10 3v6l-5 10h14L14 9V3"/><path d="M7.5 14h9"/>',bunker:'<path d="M2 18c3-9 17-9 20 0z"/><path d="M6 15l5-3.5M13 11.5l5 3.5M2 18h20"/>',
+blend:'<path d="M4 21V7a2.5 2 0 0 1 5 0v14M10 21V7a2.5 2 0 0 1 5 0v14M16 21V7a2.5 2 0 0 1 5 0v14M2 21h20"/>',train:'<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 13h.01M15 13h.01M8 16l-2 4M16 16l2 4"/>',
+dome:'<path d="M2 19a10 10 0 0 1 20 0z"/><path d="M8 19a4 6 0 0 1 8 0M2 19h20"/>',ship:'<path d="M3 15h18l-2.5 5h-13z"/><path d="M6 15V9h8v6M14 11h4v4M9 9V6h2v3"/>',crane:'<path d="M5 21V5h13M5 9l6-4M18 5v5M16 10h4v3h-4zM2 21h20"/>',
+mill:'<path d="M4 21V11l5-3v3l5-3v3l5-3v13z"/><path d="M8 21v-4h3v4"/>',rfid:'<path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/><circle cx="12" cy="12" r="1.5"/>',
+alert:'<path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17v.5"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>',check:'<path d="M5 12l4 4 10-10"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',
+play:'<path d="M7 5l12 7-12 7z" fill="currentColor"/>',pause:'<path d="M8 5v14M16 5v14"/>',share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+log:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',wifi:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>',wifioff:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0" opacity=".35"/><circle cx="12" cy="19.5" r="1"/><path d="M3 3l18 18"/>',cloud:'<path d="M7 18a5 5 0 0 1-.5-10 6 6 0 0 1 11.5 2 4 4 0 0 1 0 8z"/><path d="M9.5 13l2 2 3.5-3.5"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',tracer:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 10a3 3 0 0 0 0 4M14.5 10a3 3 0 0 1 0 4"/>'};
+const I=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const ST=[null,
+ {n:'Combine harvester',sh:'Combine',d:'Header cuts and threshes. The yield monitor logs tonnes against the paddock.',z:'farm',ic:'combine'},
+ {n:'Mobile field bin (chaser bin)',sh:'Chaser bin',d:'Each 20 t chaser bin load gets 2 tracers. The operator scans them past a handheld reader (registering them to the paddock), tosses them on top of the load, then transfers it to the mother bin.',z:'farm',ic:'chaser'},
+ {n:'Mobile mother bin',sh:'Mother bin',d:'Buffer bin at the paddock edge.',z:'farm',ic:'mother'},
+ {n:'Augers and tube conveyors',sh:'Augers',d:'Moves grain into on-farm storage.',z:'farm',ic:'auger'},
+ {n:'Medium flat-base silo',sh:'Flat-base silo',d:'On-farm storage until trucks outload it.',z:'farm',ic:'silo'},
+ {n:'Bulk grain trucks',sh:'Bulk trucks',d:'Road haul to the rail head. A portal at each farm gate reads the prime mover, both trailer tags and the tracers in the load.',z:'site',ic:'truck'},
+ {n:'Rail head sampling and receival',sh:'Sampling & receival',d:'Weighbridge, probe sample and grade.',z:'site',ic:'probe'},
+ {n:'On-ground bunker storage',sh:'Bunker storage',d:'Stacker into tarped bunkers by grade. A reader at the stacker reads each truck and its tracers as it tips.',z:'site',ic:'bunker'},
+ {n:'Recovery into blending silos',sh:'Blending silos',d:'Bunker grain is recovered and blended to the train\'s spec.',z:'site',ic:'blend'},
+ {n:'Train loading station',sh:'Train loading',d:'The load-out bin fills each wagon. A reader reads each wagon tag and the tracers going in.',z:'site',ic:'train'},
+ {n:'Despatch port stockpiles',sh:'Port stockpiles',d:'Domed storage at the export terminal, by grade.',z:'port',ic:'dome'},
+ {n:'Recovery and blending into ships',sh:'Ship loading',d:'Shiploader fills the export parcel, then the voyage.',z:'port',ic:'ship'},
+ {n:'Receival port ship unloader',sh:'Ship unloader',d:'Discharge at the destination port.',z:'dest',ic:'crane'},
+ {n:'Milling and consumer plate',sh:'Milling & plate',d:'Tracers are screened out at the mill\'s cleaning stage, then flour goes to bread and noodles.',z:'dest',ic:'mill'}];
+const ZN={farm:'On farm',site:'Road and rail head',port:'Port and ship',dest:'Destination'};
+const FARMS={A:{name:'Demo farm A',town:'Pittsworth',pads:['North block','Creek paddock','Bore paddock','Hill block','Lagoon paddock']},B:{name:'Demo farm B',town:'Dalby',pads:['Paddock 7','Top paddock','Back block','Gate paddock','Windmill paddock']},C:{name:'Demo farm C',town:'Cecil Plains',pads:['Long paddock','River flat','Black soil block','Airstrip paddock','Middle paddock']}};
+const PDB={};(()=>{let h=7;const r=()=>(h=h*16807%2147483647)/2147483647;
+  const C={A:[-27.72,151.63],B:[-27.18,151.26],C:[-27.53,151.08]},soils=['Black vertosol','Grey vertosol','Brown clay loam'],types=['Prime hard wheat','Hard wheat','Premium white wheat'];
+  for(const [f,F] of Object.entries(FARMS))F.pads.forEach((p,i)=>{const sow=Date.parse('2026-05-'+String(12+Math.floor(r()*19)).padStart(2,'0')+'T08:00:00+10:00');
+    PDB[f+'|'+p]={area:Math.round(180+r()*420),soil:soils[Math.floor(r()*3)],crop:types[(i+f.charCodeAt(0))%3],gps:[+(C[f][0]+(r()-.5)*.08).toFixed(4),+(C[f][1]+(r()-.5)*.08).toFixed(4)],
+      seed:{lot:'SL-26-'+(100+Math.floor(r()*800)),src:r()<.6?'Retained seed, graded and treated':'Certified seed',rate:Math.round(45+r()*25)},
+      sow:{t:sow,how:'Disc planter, 30 cm rows',pawc:Math.round(60+r()*90)},
+      tr:[[sow-6*DAY,'Pre-emergent herbicide'],[sow,'Starter fertiliser, '+Math.round(60+r()*40)+' kg/ha'],[sow+38*DAY,'Urea top-dress, '+Math.round(50+r()*60)+' kg/ha'],[sow+62*DAY,'Broadleaf herbicide'],...(r()<.6?[[sow+95*DAY,'Fungicide for stripe rust']]:[])],
+      season:{rain:Math.round(150+r()*170),frost:Math.floor(r()*9),heat:Math.floor(r()*5)}};});})();
+function epc(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}let x='';for(let i=0;i<4;i++){h=Math.imul(h^(h>>>15),2246822507)>>>0;x+=h.toString(16).padStart(8,'0');}return('E2806894'+x).slice(0,24).toUpperCase().match(/.{4}/g).join(' ');}
+const SHORT=[null,'Combine','Chaser bin','Mother bin','Augers','Farm silo','Trucks','Receival','Bunkers','Blending','Train','Port','Ship','Unloader','Mill'];
+const HEADERS=[{id:'H1',cb:'CB-1'},{id:'H2',cb:'CB-2'},{id:'H3',cb:'CB-3'}];
+const DETECT={2:'Chaser bin handheld',6:'Farm gate',8:'Bunker storage',10:'Train loading'};
+const TOWNS={A:[-27.72,151.63],B:[-27.18,151.26],C:[-27.53,151.08]};
+const todayStart=()=>Math.floor((Date.now()+10*HR)/DAY)*DAY-10*HR; // Brisbane has no daylight saving
+
+/* ---------- local state ---------- */
+const UI=Object.assign({view:'home',mode:'dose',name:'',cb:'CB-1',farm:'A',pad:'',det:6,ids:[],tossed:false,dids:[],af:'open',done:{},tm:'tracer',tq:'',q:'',dt:'records',device:'',seenAlerts:{}},JSON.parse(localStorage.getItem('gtl.ui')||'{}'));
+if(!UI.device)UI.device='Phone '+Math.random().toString(36).slice(2,5).toUpperCase();
+const saveUI=()=>{try{localStorage.setItem('gtl.ui',JSON.stringify(UI));}catch(e){}};
+let SERVER=[],QUEUE=[],recAt=0,SRV='unknown',rsyncing=false,simOff=false,swReg=null,installEvt=null,lastDose=null,gpsNow=null;
+const isOnline=()=>navigator.onLine&&!simOff;
+
+const DB={p:null,open(){if(!this.p)this.p=new Promise((res,rej)=>{const r=indexedDB.open('graintrace-live',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('kv');d.createObjectStore('rq',{keyPath:'id'});d.createObjectStore('logs',{keyPath:'id'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});return this.p;},
+  async run(st,mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction(st,mode),s=t.objectStore(st);let out;const q=fn(s);if(q)q.onsuccess=()=>{out=q.result;};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);});},
+  get(k){return this.run('kv','readonly',s=>s.get(k));},set(k,v){return this.run('kv','readwrite',s=>s.put(v,k));},
+  all(st){return this.run(st,'readonly',s=>s.getAll());},put(st,v){return this.run(st,'readwrite',s=>s.put(v));},del(st,k){return this.run(st,'readwrite',s=>s.delete(k));}};
+
+/* ---------- live model: built only from real records ---------- */
+function allRecords(){const m=new Map();for(const r of SERVER)m.set(r.id,r);for(const r of QUEUE)if(!m.has(r.id))m.set(r.id,{...r,local:true});return[...m.values()].sort((a,b)=>a.at-b.at);}
+let MODEL=null;
+function build(){
+  const recs=allRecords(),T={},loads=[],alerts=[],reads=[];
+  const al=(key,sev,title,where,detail,steps,at)=>alerts.push({key,sev,title,where,detail,steps,at});
+  for(const r of recs){
+    if(r.type==='dose'){
+      const L={id:r.load||('LD-'+r.id.slice(0,5).toUpperCase()),rec:r,tracers:r.tracers.slice(),stage:3,farm:r.farm,pad:r.pad,t:r.tonnes||20};loads.push(L);
+      for(const t of r.tracers){
+        if(T[t]&&T[t].dose){al('dup:'+t,'warn',`${t} was dosed twice`,`${r.cb||'Chaser bin'}, ${r.pad}`,`${t} is already registered to ${T[t].dose.pad} (${fDT(T[t].dose.at)}). It was scanned again for ${r.pad} at ${fDT(r.at)}.`,['Check the tracer pouch: used tracers must not go back in','Keep the first record; the second load has one tracer fewer','Scan a fresh tracer onto the second load if it is still on farm'],r.at);continue;}
+        T[t]={id:t,dose:r,load:L,reads:[{stage:2,at:r.at,by:r.by,point:DETECT[2]}],stage:3,last:r.at};
+      }
+    }else{
+      reads.push(r);
+      const unk=[];
+      for(const t of r.tracers){
+        const x=T[t];if(!x||!x.dose){unk.push(t);continue;}
+        if(r.stage<x.stage&&r.stage!==2)al('back:'+t+':'+r.id,'warn',`${t} read going backwards`,`Stage ${r.stage}, ${r.point||ST[r.stage].sh}`,`${t} was already at ${ST[x.stage].sh} (stage ${x.stage}) but was read at ${ST[r.stage].sh} (stage ${r.stage}) at ${fDT(r.at)}.`,['Check the reader location setting on the phone that scanned it','Check whether the grain was moved back (re-handled)','If it was a mis-scan, note it in the Log'],r.at);
+        x.reads.push({stage:r.stage,at:r.at,by:r.by,point:r.point||ST[r.stage].sh});x.stage=Math.max(x.stage,r.stage);x.last=r.at;
+      }
+      if(unk.length)al('unk:'+r.id,'crit',`${plural(unk.length,'unknown tracer')} read at ${r.point||ST[r.stage].sh}`,`Stage ${r.stage}`,`${unk.join(', ')} ${unk.length===1?'has':'have'} no dose record, so the paddock of origin is unknown.`,['Check the tracer ID was typed or scanned correctly','Ask the chaser bin operators if a dose was recorded on a phone that is still offline','If no dose exists, flag this grain as unknown origin'],r.at);
+    }
+  }
+  for(const L of loads)L.stage=Math.max(...L.tracers.map(t=>T[t]&&T[t].load===L?T[t].stage:3));
+  const st={};for(let s=1;s<=14;s++)st[s]={loads:0,t:0,tracers:0};
+  for(const L of loads){st[L.stage].loads++;st[L.stage].t+=L.t;}
+  for(const x of Object.values(T))st[x.stage].tracers++;
+  for(const a of wxAlerts())alerts.push(a);
+  MODEL={recs,T,loads,alerts,reads,st};return MODEL;
+}
+const openAlerts=()=>MODEL.alerts.filter(a=>!UI.done[a.key]).sort((a,b)=>({crit:0,warn:1,info:2}[a.sev]-{crit:0,warn:1,info:2}[b.sev])||b.at-a.at);
+
+/* ---------- live weather (Open-Meteo, no key needed) ---------- */
+let WX=JSON.parse(localStorage.getItem('gtl.wx')||'null'),wxBusy=false;
+const WMO={0:['Clear','sun'],1:['Mostly clear','sun'],2:['Partly cloudy','part'],3:['Overcast','cloud'],45:['Fog','fog'],48:['Fog','fog'],51:['Light drizzle','rain'],53:['Drizzle','rain'],55:['Heavy drizzle','rain'],61:['Light rain','rain'],63:['Rain','rain'],65:['Heavy rain','rain'],66:['Freezing rain','rain'],67:['Freezing rain','rain'],71:['Snow','cloud'],73:['Snow','cloud'],75:['Snow','cloud'],80:['Showers','rain'],81:['Showers','rain'],82:['Heavy showers','rain'],95:['Thunderstorm','storm'],96:['Storm with hail','storm'],99:['Storm with hail','storm']};
+const wmo=c=>WMO[c]||['Weather','part'];
+const DIRS=['N','NE','E','SE','S','SW','W','NW'];
+function locate(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res([+p.coords.latitude.toFixed(4),+p.coords.longitude.toFixed(4)]),()=>res(null),{enableHighAccuracy:false,timeout:9000,maximumAge:20*MIN});});}
+async function loadWeather(force){
+  if(wxBusy||!isOnline())return;if(!force&&WX&&Date.now()-WX.at<12*MIN)return;
+  wxBusy=true;
+  try{
+    let pos=await locate(),place=null,src='gps';gpsNow=pos;
+    if(!pos){pos=TOWNS[UI.farm]||TOWNS.A;place=FARMS[UI.farm].town+' ('+FARMS[UI.farm].name+')';src='farm';}
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${pos[0]}&longitude=${pos[1]}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day&hourly=precipitation_probability,temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Australia%2FBrisbane&forecast_days=4&wind_speed_unit=kmh`;
+    const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('wx '+r.status);const d=await r.json();
+    if(!place){try{const g=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${pos[0]}&longitude=${pos[1]}&localityLanguage=en`).then(x=>x.json());place=g.locality||g.city||g.principalSubdivision||null;}catch(e){}}
+    WX={at:Date.now(),pos,place:place||'Your location',src,d};localStorage.setItem('gtl.wx',JSON.stringify(WX));
+  }catch(e){if(WX)WX.err=1;}
+  wxBusy=false;build();render();
+}
+function wxNext(){
+  if(!WX)return null;const d=WX.d,h=d.hourly,now=Date.now();
+  const times=h.time.map(t=>Date.parse(t+':00+10:00'));let i0=times.findIndex(t=>t>now-HR);if(i0<0)i0=0;
+  return{hours:times.slice(i0,i0+12).map((t,k)=>({t,p:h.precipitation_probability[i0+k]??0,temp:h.temperature_2m[i0+k],c:h.weather_code[i0+k]}))};
+}
+function harvestCall(){
+  if(!WX)return null;const c=WX.d.current,n=wxNext(),rain3=Math.max(0,...n.hours.slice(0,3).map(x=>x.p));
+  const why=[];let lvl=0;
+  if(c.precipitation>0.1){lvl=2;why.push('raining now');}
+  if(rain3>=60){lvl=Math.max(lvl,2);why.push(`${rain3}% chance of rain in the next 3 h`);}else if(rain3>=30){lvl=Math.max(lvl,1);why.push(`${rain3}% chance of rain soon`);}
+  if(c.relative_humidity_2m>=80){lvl=Math.max(lvl,2);why.push(`humidity ${c.relative_humidity_2m}%: grain moisture likely high`);}else if(c.relative_humidity_2m>=70){lvl=Math.max(lvl,1);why.push(`humidity ${c.relative_humidity_2m}%`);}
+  if(c.wind_gusts_10m>=50){lvl=Math.max(lvl,2);why.push(`gusts ${Math.round(c.wind_gusts_10m)} km/h`);}else if(c.wind_gusts_10m>=38){lvl=Math.max(lvl,1);why.push(`gusty ${Math.round(c.wind_gusts_10m)} km/h`);}
+  if(c.temperature_2m>=38){lvl=Math.max(lvl,1);why.push(`${Math.round(c.temperature_2m)}°: high fire risk`);}
+  return{lvl,label:['Good harvest conditions','Watch the conditions','Hold off harvesting'][lvl],why:why.length?why:['dry, light wind, low rain chance']};
+}
+function wxAlerts(){
+  if(!WX||Date.now()-WX.at>3*HR)return[];const c=WX.d.current,n=wxNext(),out=[],day=new Date().toISOString().slice(0,10);
+  const r6=n.hours.slice(0,6),pk=r6.reduce((a,x)=>x.p>a.p?x:a,{p:0});
+  if(pk.p>=60)out.push({key:`wx-rain:${day}`,sev:'warn',title:`Rain likely at ${WX.place} around ${fT(pk.t)}`,where:'Live weather',detail:`${pk.p}% chance of rain within 6 hours.`,steps:['Get harvested grain under cover or tarped','Finish the current paddock run and move the chaser bins out of soft ground','Check bunker tarps and drainage'],at:WX.at});
+  if(c.wind_gusts_10m>=50)out.push({key:`wx-wind:${day}`,sev:'warn',title:`Strong wind gusts at ${WX.place}: ${Math.round(c.wind_gusts_10m)} km/h`,where:'Live weather',detail:'Gusts over 50 km/h.',steps:['Lower augers and secure tarps','Check bunker covers are tied down','Take care with tall equipment'],at:WX.at});
+  if(c.temperature_2m>=38)out.push({key:`wx-heat:${day}`,sev:'crit',title:`Harvest fire risk: ${Math.round(c.temperature_2m)}° at ${WX.place}`,where:'Live weather',detail:'Very hot conditions.',steps:['Check the Grassland Fire Danger Index and any harvest bans','Keep a fire unit with the header','Blow down the header regularly'],at:WX.at});
+  return out;
+}
+function wxIcon(kind,big){
+  const s=big?64:34;
+  const sun=`<g class="wsun"><circle cx="32" cy="32" r="11" fill="#f7c24d"/>${Array.from({length:8},(_,i)=>`<path d="M32 ${i%2?13:10}v6" transform="rotate(${i*45} 32 32)" stroke="#f7c24d" stroke-width="3" stroke-linecap="round"/>`).join('')}</g>`;
+  const cloud=(x,o)=>`<g class="wcl" style="opacity:${o}"><path d="M${18+x} 44h26a9 9 0 0 0 0-18 13 13 0 0 0-25 4 7 7 0 0 0-1 14z" fill="#eef3f6" stroke="#9fb3c2" stroke-width="2"/></g>`;
+  const drops=`<g class="wdr">${[22,30,38,46].map((x,i)=>`<path d="M${x} 48l-2 7" stroke="#3d8fd1" stroke-width="2.5" stroke-linecap="round" style="animation-delay:${(-(Date.now()%1000)/1000+i*.18).toFixed(2)}s"/>`).join('')}</g>`;
+  const bolt='<path class="wbolt" d="M33 44l-6 10h6l-3 9 9-13h-6l4-6z" fill="#f7c24d"/>';
+  const body=kind==='sun'?sun:kind==='part'?`<g transform="translate(-8 -8)">${sun}</g>`+cloud(2,1):kind==='rain'?cloud(0,1)+drops:kind==='storm'?cloud(0,1)+bolt+drops:kind==='fog'?cloud(0,.8)+'<path d="M14 52h36M18 58h28" stroke="#9fb3c2" stroke-width="3" stroke-linecap="round"/>':cloud(-6,.7)+cloud(4,1);
+  return`<svg class="wxi" width="${s}" height="${s}" viewBox="0 0 64 64" style="--t:${-(Date.now()/1000%168).toFixed(2)}s" aria-hidden="true">${body}</svg>`;
+}
+function weatherCard(){
+  if(!WX)return`<section class="card wx"><div class="row" style="flex-wrap:nowrap">${wxIcon('part')}<span style="flex:1"><b>Live weather</b><br><span class="small mut">${isOnline()?'Finding your location…':'Connect to load the weather'}</span></span><button class="btn" data-act="wx">Load</button></div></section>`;
+  const c=WX.d.current,[txt,kind]=wmo(c.weather_code),hc=harvestCall(),n=wxNext();
+  return`<section class="card wx" data-act="wxSheet" role="button" tabindex="0" aria-label="Live weather details">
+   <div class="wxt">${wxIcon(kind,true)}<div class="wxv"><b>${Math.round(c.temperature_2m)}°</b><span>${esc(txt)} · feels ${Math.round(c.apparent_temperature)}°</span></div>
+     <div class="wxp"><span class="small mut">${WX.src==='gps'?'📍':'🌾'} ${esc(WX.place)}</span><span class="tiny mut">Live · ${ago(WX.at)}${WX.err?' (offline copy)':''}</span></div></div>
+   <div class="wxs"><span><i class="arw" style="transform:rotate(${c.wind_direction_10m+180}deg)">↑</i> ${Math.round(c.wind_speed_10m)} km/h ${DIRS[Math.round(c.wind_direction_10m/45)%8]}<small>gusts ${Math.round(c.wind_gusts_10m)}</small></span><span>💧 ${c.relative_humidity_2m}%<small>humidity</small></span><span>☔ ${Math.max(0,...n.hours.slice(0,6).map(x=>x.p))}%<small>rain 6 h</small></span></div>
+   <div class="hv ${['ok','mid','no'][hc.lvl]}"><b>${hc.label}</b><span>${esc(hc.why.join(' · '))}</span></div>
+   <div class="rbars" aria-label="Rain chance next 12 hours">${n.hours.map(x=>`<span style="--p:${x.p}"><i></i><small>${fT(x.t).slice(0,2)}</small></span>`).join('')}</div></section>`;
+}
+function weatherSheet(){
+  if(!WX)return'<p>No weather yet.</p>';const d=WX.d.daily;
+  return`<div class="shh"><div><h2 style="margin:6px 0 0">Weather</h2><p class="small mut" style="margin:0">${esc(WX.place)}${WX.pos?` · ${WX.pos[0]}, ${WX.pos[1]}`:''}</p></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  ${weatherCard().replace('data-act="wxSheet" role="button" tabindex="0"','')}
+  <h3>Next 4 days</h3><div class="days">${d.time.map((t,i)=>{const[tx,k]=wmo(d.weather_code[i]);return`<div><b>${i?fmW.format(Date.parse(t+'T12:00:00+10:00')):'Today'}</b>${wxIcon(k)}<span>${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°</span><small>☔ ${d.precipitation_probability_max[i]??0}% · ${(d.precipitation_sum[i]||0).toFixed(1)} mm</small></div>`;}).join('')}</div>
+  <p class="small mut" style="margin-top:12px">${WX.src==='gps'?'Using this phone\'s location.':'Location not shared, so this is the farm\'s town. Allow location to use where you are.'} Data: Open-Meteo, updated ${fT(WX.at)}.</p>
+  <button class="btn w" data-act="wxRefresh">${I('cloud',18)}Refresh now</button>`;
+}
+
+/* ---------- server sync for records ---------- */
+async function rapi(method,body){const r=await fetch('/api/records',{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'include'});
+  if(r.status===503){SRV='nostorage';throw new Error('nostorage');}if(r.status===401){SRV='locked';throw new Error('locked');}if(!r.ok)throw new Error('http '+r.status);SRV='ok';return r.json();}
+async function fetchRecords(){
+  if(!isOnline())return;
+  try{const j=await rapi('GET');const before=new Set(allRecords().map(r=>r.id));SERVER=j.items||[];recAt=Date.now();DB.set('server',SERVER).catch(()=>{});
+    const fresh=SERVER.filter(r=>!before.has(r.id));if(fresh.length&&before.size)fresh.forEach(fxFor);
+  }catch(e){if(SRV==='ok')SRV='down';}
+  build();render();
+}
+async function syncRecords(){
+  if(rsyncing||!isOnline()||!QUEUE.length)return;rsyncing=true;render();let n=0;
+  for(const r of QUEUE.slice()){
+    try{const {local,...body}=r;const j=await rapi('POST',body);QUEUE=QUEUE.filter(x=>x.id!==r.id);await DB.del('rq',r.id);SERVER=[j,...SERVER.filter(x=>x.id!==j.id)];n++;}catch(e){break;}
+  }
+  rsyncing=false;if(n){toast(`${plural(n,'record')} saved to the team database`);fetchRecords();}else{build();render();}
+}
+async function addRecord(r){r.at=r.at||Date.now();r.by=UI.name||'';r.device=UI.device;r.offline=!isOnline();if(gpsNow&&!r.gps)r.gps=gpsNow;
+  QUEUE.push(r);await DB.put('rq',r).catch(()=>{});fxFor(r);build();render(true);syncRecords();}
+function fxFor(r){
+  if(r.type==='dose'){FX.pul[2]=1;FX.mv.push([2,3]);}
+  else{FX.pul[r.stage]=1;const from=new Set();for(const t of r.tracers){const x=MODEL&&MODEL.T[t];if(x&&x.stage<r.stage)from.add(x.stage);}for(const s of from)FX.mv.push([s,r.stage]);}
+}
+
+/* ---------- field log: notes and photos, saved offline, synced to the team log ---------- */
+let OUT=[],TEAM=[],teamAt=0,LSRV='unknown',syncing=false,DRAFT_PHOTO=null,DRAFT_THUMB=null;
+const KINDS=['Field check','Equipment fault','Tracer refill','Safety','Photo record'];
+const rT=ms=>new Date(ms).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function netStrip(){
+  const n=$('net'),q=OUT.filter(x=>x.status!=='synced').length+QUEUE.length,on=isOnline();
+  if(!on){n.className='on';n.innerHTML=`${I('wifioff',18)}<span>No signal${simOff?' (test)':''}. ${q?plural(q,'item')+' saved on this phone':'Scans and logs save on this phone'}</span>${simOff?'<button data-act="simOff">Signal on</button>':''}`;}
+  else if(q){n.className='on';n.innerHTML=`${I('cloud',18)}<span>${rsyncing||syncing?'Uploading '+plural(q,'item')+'…':plural(q,'item')+' waiting to upload'}</span>${rsyncing||syncing?'':'<button data-act="sync">Upload now</button>'}`;}
+  else n.className='';
+}
+async function lapi(method,body){
+  const r=await fetch('/api/logs',{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'include'});
+  if(r.status===503){LSRV='nostorage';throw new Error('nostorage');}
+  if(!r.ok)throw new Error('http '+r.status);LSRV='ok';return r.json();
+}
+async function syncNow(){
+  if(syncing||!isOnline())return;const q=OUT.filter(x=>x.status!=='synced').sort((a,b)=>a.loggedAt-b.loggedAt);if(!q.length)return;
+  syncing=true;netStrip();let n=0;
+  for(const x of q){
+    x.status='syncing';refreshLog();
+    try{const j=await lapi('POST',{id:x.id,kind:x.kind,title:x.title,note:x.note,ref:x.ref,device:(UI.name?UI.name+' · ':'')+UI.device,loggedAt:x.loggedAt,offline:x.offline,photo:x.photo||null});
+      x.status='synced';x.syncedAt=Date.now();x.photoUrl=j.photoUrl||null;delete x.photo;n++;}
+    catch(e){x.status='queued';if(LSRV!=='nostorage')LSRV='down';}
+    DB.put('logs',x).catch(()=>{});if(x.status!=='synced')break;
+  }
+  syncing=false;netStrip();refreshLog();if(n){toast(`${plural(n,'log')} synced to the team log`);fetchTeam();}
+}
+async function fetchTeam(){if(!isOnline())return;try{const j=await lapi('GET');TEAM=j.items||[];teamAt=Date.now();}catch(e){if(LSRV!=='nostorage')LSRV='down';}refreshLog();}
+function refreshLog(){if(UI.view==='log'&&!sheetKind){const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&$('view').contains(ae)){const box=$('logLists');if(box)box.innerHTML=logLists();}else{const sc=$('view').scrollTop;$('view').innerHTML=V.log();$('view').scrollTop=sc;}}netStrip();}
+const stPill=x=>x.status==='synced'?`<span class="pill p-ok">Synced ${rT(x.syncedAt)}</span>`:x.status==='syncing'?'<span class="pill p-info">Uploading…</span>':`<span class="pill p-warn">${isOnline()?'Waiting to upload':'Waiting for signal'}</span>`;
+function logLists(){
+  const msg=LSRV==='nostorage'?'Server storage is not connected.':LSRV==='down'?'Can\'t reach the server right now.':!isOnline()?'No signal. The team log updates when you are back online.':teamAt?`Updated ${rT(teamAt)}.`:'Loading…';
+  return`<section class="card"><h2>My logs</h2>${OUT.length?OUT.slice(0,30).map(x=>`<div class="lg"><span class="th">${x.thumb?`<img src="${x.thumb}" alt="">`:I(x.kind==='Equipment fault'?'alert':'log',22)}</span><span><b>${esc(x.title)}</b> ${stPill(x)}<small>${fDT(x.loggedAt)}${x.offline?' · made with no signal':''}</small>${x.note?`<p>${esc(x.note)}</p>`:''}</span></div>`).join(''):'<p class="small mut">Nothing logged on this phone yet.</p>'}</section>
+  <section class="card"><h2>Team log</h2><p class="small mut">${esc(msg)}</p>${TEAM.map(x=>`<div class="lg"><span class="th">${x.photoUrl?`<img src="${esc(x.photoUrl)}" alt="" loading="lazy">`:I('log',22)}</span><span><b>${esc(x.title)}</b><small>${esc(x.device||'')} · ${fDT(x.loggedAt)}${x.offline?' · made with no signal':''}</small>${x.note?`<p>${esc(x.note)}</p>`:''}</span></div>`).join('')}</section>`;
+}
+V.log=()=>{
+  const d=UI.draft||(UI.draft={kind:'Field check',ref:'',note:''}),on=isOnline(),q=OUT.filter(x=>x.status!=='synced').length;
+  return`<h1>Log</h1>
+  <button class="sw" role="switch" aria-checked="${simOff}" data-act="simOff" style="margin-bottom:10px"><span>${I(on?'wifi':'wifioff',20)} <b>${on?'Online':'No signal'}</b>${q?` · ${q} waiting`:''}</span><span class="small mut" style="margin-left:auto">Test with no signal</span><span class="k"></span></button>
+  <section class="card"><div class="chips">${KINDS.map(k=>`<button class="chip" data-act="kind" data-id="${k}" aria-pressed="${d.kind===k}">${k}</button>`).join('')}</div>
+  <input id="lref" style="margin-top:6px" value="${esc(d.ref)}" placeholder="Load, paddock or equipment" maxlength="60">
+  <textarea id="lnote" maxlength="1000" placeholder="What did you see or do?" style="margin-top:8px">${esc(d.note)}</textarea>
+  ${DRAFT_PHOTO?`<div class="pv"><img src="${DRAFT_PHOTO}" alt="Photo to attach"><button class="x" data-act="dropPhoto" aria-label="Remove photo">${I('close')}</button></div>`:`<button class="btn w" style="margin-top:10px" data-act="photo">${I('camera',18)}Add photo</button>`}
+  <button class="btn gold w" style="margin-top:10px" data-act="saveLog">${I('check',18)}Save log</button></section>
+  <div id="logLists">${logLists()}</div>`;
+};
+async function readPhoto(file){
+  const url=URL.createObjectURL(file);
+  try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+    const fit=m=>{const k=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;};
+    DRAFT_PHOTO=fit(1280).toDataURL('image/jpeg',.72);DRAFT_THUMB=fit(200).toDataURL('image/jpeg',.6);}
+  finally{URL.revokeObjectURL(url);}
+}
+async function onPhoto(t){const f=t.files&&t.files[0];if(!f)return;try{await readPhoto(f);}catch(e){toast('Could not read that photo');}t.value='';if(UI.view!=='log')go('log');else render(true);}
+function logInput(e){if(e.target.id==='lref'||e.target.id==='lnote'){UI.draft=UI.draft||{};UI.draft[e.target.id==='lref'?'ref':'note']=e.target.value;saveUI();}}
+async function sysNotify(a){
+  if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+  const opt={body:a.title,tag:a.key,icon:'/icons/icon-192.png',badge:'/icons/badge-96.png',data:{url:'/live/'},vibrate:[200,100,200]};
+  try{if(swReg){await swReg.showNotification('Grain Trace · '+{crit:'Critical',warn:'Warning',info:'Notice'}[a.sev],opt);return;}new Notification('Grain Trace',opt);}catch(e){}
+}
+
+
+/* ---------- views ---------- */
+const POS=[null,[1,1],[2,1],[3,1],[4,1],[5,1],[5,3],[4,3],['2 / span 2',3],[1,3],[1,5],[2,5],[3,5],[4,5],[5,5]];
+const kt=v=>v>=9950?n1(v/1000).replace('.0','')+'k t':n0(v)+' t';
+function flowsheet(){
+  const m=MODEL,oa=openAlerts();
+  const tiles=ST.slice(1).map((st,i)=>{const s=i+1,x=m.st[s],t=x.t,det=!!DETECT[s],bad=oa.some(a=>a.where&&a.where.startsWith('Stage '+s+','));
+    const f=t>0?Math.min(.92,.14+.78*Math.min(1,Math.log10(1+t)/3.6)):0;
+    return`<button class="fs z-${st.z}" style="grid-column:${POS[s][0]};grid-row:${POS[s][1]};--i:${i};--f:${f.toFixed(3)}" data-act="stage" data-id="${s}" aria-label="${s}. ${st.n}, ${x.loads} loads">${f?'<span class="fill"></span>':''}<span class="fn">${s}</span>${det?`<span class="fr${bad?' bad':''}">${I('rfid',12)}</span>`:''}<span class="fi${t>0?' busy':''}${st.ic==='truck'||st.ic==='train'?' mv':''}">${I(st.ic,24)}</span><span class="fl">${SHORT[s]}</span><span class="ft">${x.loads?kt(t):'–'}</span></button>`;}).join('');
+  const ph=`animation-delay:${-(Date.now()%1200)/1000}s`;
+  return`<section class="flow" aria-label="Process flowsheet" style="--ps:running;--wd:${-(Date.now()%2400)/1000}s"><span class="lh" style="grid-row:1;${ph}"></span><span class="lv" style="grid-column:5;grid-row:2;${ph}"></span><span class="lh site" style="grid-row:3;${ph}"></span><span class="lv site" style="grid-column:1;grid-row:4;${ph}"></span><span class="lh sea" style="grid-row:5;${ph}"></span>${tiles}</section>
+  <p class="small mut" style="margin:6px 2px 14px"><span class="frk">${I('rfid',12)}</span> Detection point · tonnes are estimated from loads dosed (20 t each)</p>`;
+}
+V.home=()=>{
+  const m=MODEL,oa=openAlerts(),t0=todayStart(),top=oa[0];
+  const dosesToday=m.recs.filter(r=>r.type==='dose'&&r.at>=t0).length,readsToday=m.reads.filter(r=>r.at>=t0).reduce((a,r)=>a+r.tracers.length,0);
+  const pads=new Set(m.loads.map(l=>l.farm+'|'+l.pad)).size,live=Object.values(m.T).filter(x=>x.stage<14).length;
+  return`${weatherCard()}
+  ${top?`<button class="al-row ${top.sev}" data-act="go" data-id="alerts"><span>${I('alert',22)}</span><span><b>${plural(oa.length,'alert')}</b><small>${esc(top.title)}</small></span></button>`:`<div class="al-row ok"><span>${I('check',22)}</span><span><b>All clear</b><small>No open alerts</small></span></div>`}
+  ${flowsheet()}
+  <div class="kp"><div><b>${dosesToday}</b><span>Loads dosed today</span></div><div><b>${n0(live)}</b><span>Tracers in the grain</span></div>
+  <div><b>${n0(readsToday)}</b><span>Tags read today</span></div><div><b>${pads}</b><span>Paddocks on record</span></div></div>
+  <div class="row" style="display:grid;grid-template-columns:1fr 1fr"><button class="btn gold" data-act="goDose">${I('tracer',18)}Dose a bin</button><button class="btn gold" data-act="goDetect">${I('rfid',18)}Record a read</button></div>
+  <div class="row" style="margin-top:8px;display:grid;grid-template-columns:repeat(3,1fr)"><button class="btn" data-act="paddocks">Paddocks</button><button class="btn" data-act="go" data-id="data">Raw data</button><button class="btn" data-act="settings">Settings</button></div>
+  <p class="small mut" style="margin:14px 2px 0;text-align:center">${m.recs.length?`Live data · ${plural(m.recs.length,'record')}${recAt?' · updated '+fT(recAt):''}${QUEUE.length?` · ${QUEUE.length} waiting to upload`:''}`:'No records yet. Dose a chaser bin to start the chain.'}</p>`;
+};
+function rig(){
+  const fx=UI.fx||{},e=(Date.now()-(fx.at||0))/1000,act=fx.k&&e<(fx.k==='go'?5:1.6)?fx.k:'';
+  const H=[[196,20],[210,30]],P=[[112,37],[130,34]],m1=UI.mb||.3,m0=fx.k==='go'?(fx.m0||.2):m1;
+  const tag=(x,y,cls,st)=>`<g class="tg ${cls}" style="${st||''}"><rect x="${x-7}" y="${y-5}" width="14" height="10" rx="2.5" fill="#3d8fd1" stroke="#0f4c75" stroke-width="1"/><circle cx="${x}" cy="${y}" r="2" fill="#fff"/></g>`;
+  let tags='';
+  if(act==='go')tags=P.map(([x,y],i)=>tag(x,y,'ride',`--k:${i*.12}s`)).join('');
+  else UI.ids.forEach((id,i)=>{if(i>1)return;if(UI.tossed){const[hx,hy]=H[i],[px,py]=P[i];tags+=tag(px,py,act==='toss'?'toss':'',`--tx:${hx-px}px;--ty:${hy-py}px;--k:${i*.14}s`);}else{const[hx,hy]=H[i];tags+=tag(hx,hy,act==='scan'&&i===UI.ids.length-1?'pop':'');}});
+  const bits=Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2,r=34+(i*37)%26;return`<i style="--dx:${(Math.cos(a)*r).toFixed(0)}px;--dy:${(Math.sin(a)*r-18).toFixed(0)}px"></i>`;}).join('');
+  return`<div class="rig ${act}" style="--e:${-e}s;--m0:${m0};--m1:${m1}" aria-hidden="true"><svg viewBox="0 0 320 124">
+   <path d="M0 104h320v20H0z" fill="#b89a5a"/><path d="M0 104h320" stroke="#8c7136" stroke-width="2"/>${Array.from({length:30},(_,i)=>`<path d="M${i*11+4} 104v-${4+(i*7)%6}" stroke="#d7bf7d" stroke-width="2"/>`).join('')}
+   <g><rect x="10" y="62" width="44" height="26" rx="4" fill="#2f6b3c"/><rect x="34" y="44" width="20" height="22" rx="3" fill="#cfe8ff" stroke="#2f6b3c" stroke-width="3"/><rect x="18" y="52" width="5" height="12" fill="#2f6b3c"/>
+     <g class="wh"><circle cx="22" cy="94" r="12" fill="#222"/><path d="M22 84v20M12 94h20" stroke="#666" stroke-width="2"/></g><g class="wh"><circle cx="48" cy="98" r="7" fill="#222"/><path d="M48 92v12M42 98h12" stroke="#666" stroke-width="1.6"/></g></g>
+   <path d="M54 84h22" stroke="#555" stroke-width="3"/>
+   <path class="heap" d="M76 54 Q120 18 166 54 Z" fill="#e2a52a" stroke="#b07a14" stroke-width="1.5"/>
+   <path d="M72 52h98l-10 42H82z" fill="#c0392b" stroke="#8e2a1f" stroke-width="2"/><text x="121" y="78" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${esc(UI.cb)}</text>
+   <g class="wh"><circle cx="96" cy="98" r="10" fill="#222"/><path d="M96 89v18M87 98h18" stroke="#666" stroke-width="2"/></g><g class="wh"><circle cx="146" cy="98" r="10" fill="#222"/><path d="M146 89v18M137 98h18" stroke="#666" stroke-width="2"/></g>
+   <path d="M164 58 L238 26" stroke="#6d6d6d" stroke-width="7" stroke-linecap="round"/>
+   <path class="stream" d="M166 54 L238 24 L250 40" fill="none" stroke="#f0c55e" stroke-width="4" stroke-linecap="round"/>
+   <rect x="236" y="30" width="72" height="66" rx="4" fill="#24553a" stroke="#173a27" stroke-width="2"/>
+   <rect class="mfill" x="240" y="34" width="64" height="58" fill="#e2a52a"/><path d="M240 50h64M240 66h64M240 82h64" stroke="#173a27" stroke-opacity=".25"/>
+   <text x="272" y="26" text-anchor="middle" font-size="9" font-weight="800" fill="#24553a">MOTHER BIN</text>
+   <g class="wh"><circle cx="252" cy="100" r="8" fill="#222"/></g><g class="wh"><circle cx="292" cy="100" r="8" fill="#222"/></g>
+   <g transform="rotate(18 186 12)"><rect x="180" y="2" width="12" height="20" rx="3" fill="#16201b"/><rect x="182" y="5" width="8" height="7" rx="1" fill="#6cb2e0"/></g>
+   <path class="beam" d="M190 18 L${H[0][0]} ${H[0][1]} M190 18 L${H[1][0]} ${H[1][1]}" stroke="#6cb2e0" stroke-width="2" stroke-dasharray="3 3"/>
+   ${tags}</svg><div class="bst">${bits}</div>${act==='go'&&fx.id?`<div class="stamp">${esc(fx.id)} ✓ RECORDED</div>`:''}
+   <div class="cap">${UI.tossed?'Tracers on the load':UI.ids.length?`${Math.min(2,UI.ids.length)} of 2 tracers scanned`:'Scan 2 tracers to start'}</div></div>`;
+}
+function rigTick(ms){clearTimeout(rigTick.h);rigTick.h=setTimeout(()=>{if(UI.view==='scan'&&!sheetKind)render(true);},ms);}
+function padOpts(){return FARMS[UI.farm].pads.map(p=>`<option ${UI.pad===p?'selected':''}>${esc(p)}</option>`).join('');}
+V.scan=()=>{
+  if(!UI.pad)UI.pad=FARMS[UI.farm].pads[0];
+  const seg=`<div class="seg" role="group"><button data-act="mode" data-id="dose" aria-pressed="${UI.mode==='dose'}">${I('tracer',16)} Dose a chaser bin</button><button data-act="mode" data-id="detect" aria-pressed="${UI.mode==='detect'}">${I('rfid',16)} Detection read</button></div>`;
+  const who=UI.name?'':`<section class="card" style="background:var(--golds);border:0"><b>Who's scanning?</b><div class="row" style="flex-wrap:nowrap;margin-top:6px"><input id="nm" placeholder="Your name" maxlength="40"><button class="btn" data-act="setName">Save</button></div></section>`;
+  const scanBox=(field,list,max)=>`${list.length<max?`<form id="${field}" class="row scanf" style="flex-wrap:nowrap;margin:-4px 0 10px"><input id="${field}In" placeholder="Scan or type tracer ID" autocomplete="off" autocapitalize="characters" style="flex:1"><button class="btn" type="submit">${I('check',18)}Add</button></form><button class="lnk small" data-act="testId" data-id="${field}" style="margin:-4px 0 10px">Use a test ID</button>`:''}
+    ${list.map((id,i)=>`<div class="dr" style="grid-template-columns:28px minmax(0,1fr) auto"><span class="mut">${I('tracer',20)}</span><span><b>${esc(id)}</b><br><span class="epc">${epc(id)}</span></span><button class="pill" data-act="dropId" data-id="${field}:${i}">Remove</button></div>`).join('')}`;
+  if(UI.mode==='detect'){
+    const st=+UI.det;
+    return`<h1>Scan</h1>${seg}${who}
+    <div class="ping-hero" aria-hidden="true">${I('rfid',34)}${[0,.8,1.6].map(o=>`<i style="animation-delay:${(-(Date.now()%2400)/1000+o).toFixed(2)}s"></i>`).join('')}</div>
+    <section class="card"><label class="small"><b>Detection point</b><select id="detSel">${ST.slice(1).map((s,i)=>`<option value="${i+1}" ${st===i+1?'selected':''}>${i+1}. ${esc(s.n)}${DETECT[i+1]?' (reader)':''}</option>`).join('')}</select></label>
+      <p class="small mut" style="margin:8px 0 0">Scan every tracer that passes ${esc(ST[st].n.toLowerCase())}. ${gpsNow?'📍 Location attached.':''}</p></section>
+    ${scanBox('dscan',UI.dids,40)}
+    <button class="btn gold w" data-act="saveRead"${UI.dids.length?'':' disabled'}>${I('check',18)}Save ${UI.dids.length?plural(UI.dids.length,'read'):'reads'} at ${esc(SHORT[st])}</button>`;
+  }
+  const P=PDB[UI.farm+'|'+UI.pad];
+  return`<h1>Scan</h1>${seg}${who}${rig()}
+  <div class="chips">${HEADERS.map(x=>`<button class="chip" data-act="cb" data-id="${x.cb}" aria-pressed="${UI.cb===x.cb}">${x.cb}</button>`).join('')}</div>
+  <section class="card"><div class="row" style="display:grid;grid-template-columns:1fr 1fr"><label class="small"><b>Farm</b><select id="farmSel">${Object.entries(FARMS).map(([k,f])=>`<option value="${k}" ${UI.farm===k?'selected':''}>${esc(f.name)}</option>`).join('')}</select></label>
+    <label class="small"><b>Paddock</b><select id="padSel">${padOpts()}</select></label></div>
+    <p class="small mut" style="margin:8px 0 0">${P?esc(P.crop)+' · ':''}20 t chaser bin load · ${gpsNow?`📍 ${gpsNow[0]}, ${gpsNow[1]}`:'<button class="lnk small" data-act="gps">Attach my location</button>'}</p></section>
+  <section class="card"><div class="row" style="flex-wrap:nowrap"><span class="pill ${UI.ids.length>=2?'p-ok':'p-warn'}" style="min-width:28px;justify-content:center">${UI.ids.length>=2?I('check',14):1}</span><span style="flex:1"><b>Scan 2 tracers</b> past the handheld reader</span></div></section>
+  ${scanBox('scanf',UI.ids,2)}
+  <section class="card" style="${UI.ids.length>=2?'':'opacity:.5'}"><div class="row" style="flex-wrap:nowrap"><span class="pill ${UI.tossed?'p-ok':UI.ids.length>=2?'p-warn':''}" style="min-width:28px;justify-content:center">${UI.tossed?I('check',14):2}</span><span style="flex:1"><b>Toss them on top</b> of the load</span>${UI.ids.length>=2&&!UI.tossed?'<button class="btn" data-act="toss">Done</button>':''}</div></section>
+  <button class="btn gold w" data-act="doseGo"${UI.tossed?'':' disabled'}>${I('check',18)}Transfer to mother bin and record</button>
+  ${lastDose?`<section class="card" style="margin-top:12px;background:var(--seas);border:0"><b>${esc(lastDose.load)} recorded</b><p class="small" style="margin:4px 0 0">${lastDose.tracers.join(' and ')} registered to ${esc(lastDose.pad)} at ${fT(lastDose.at)}. ${QUEUE.some(q=>q.id===lastDose.id)?'Saved on this phone, uploading…':'Saved to the team database.'}</p><button class="lnk small" data-act="traceT" data-id="${esc(lastDose.tracers[0])}">Follow this load</button></section>`:''}`;
+};
+V.trace=()=>{
+  const m=MODEL,tm=UI.tm;
+  const seg=`<div class="seg" role="group">${[['tracer','Tracer'],['paddock','Paddocks'],['load','Loads']].map(([k,n])=>`<button data-act="tm" data-id="${k}" aria-pressed="${tm===k}">${n}</button>`).join('')}</div>`;
+  if(tm==='paddock'){
+    const rows=Object.entries(FARMS).flatMap(([f,F])=>F.pads.map(p=>{const ls=m.loads.filter(l=>l.farm===f&&l.pad===p);return{k:f+'|'+p,f,p,n:ls.length};})).sort((a,b)=>b.n-a.n);
+    const mx=Math.max(1,...rows.map(r=>r.n));
+    return`<h1>Trace</h1>${seg}<section class="card">${rows.map(r=>`<div class="org" data-act="paddock" data-id="${esc(r.k)}" style="cursor:pointer"><span><b>${esc(r.p)}</b><br><span class="small mut">${esc(FARMS[r.f].name)}</span></span><span class="v"><b>${r.n?kt(r.n*20):'–'}</b><br><span class="small mut">${plural(r.n,'load')}</span></span><span class="ob"><i style="width:${(r.n/mx*100).toFixed(1)}%"></i></span></div>`).join('')}</section>`;
+  }
+  if(tm==='load'){
+    const ls=m.loads.slice().reverse();
+    return`<h1>Trace</h1>${seg}<section class="card">${ls.map(l=>`<button class="row-b" data-act="traceT" data-id="${esc(l.tracers[0])}"><span class="ic">${I(ST[l.stage].ic,20)}</span><span><b>${esc(l.id)} · ${esc(l.pad)}</b><small>${esc(FARMS[l.farm]?FARMS[l.farm].name:l.farm)} · ${fDT(l.rec.at)} · now at ${esc(ST[l.stage].sh)}</small></span><span class="pill">${l.tracers.length} tags</span></button>`).join('')||'<div class="empty">No loads yet.</div>'}</section>`;
+  }
+  const q=UI.tq,x=q&&m.T[q];
+  return`<h1>Trace</h1>${seg}<form id="tf" class="row" style="flex-wrap:nowrap"><input id="tq" value="${esc(q)}" placeholder="Tracer ID, e.g. TC-00123" autocapitalize="characters"><button class="btn gold" type="submit">${I('search',18)}Find</button></form>
+  ${q?(x?tracerCard(x):`<div class="empty" style="margin-top:12px">No dose record for ${esc(q)}. ${m.reads.some(r=>r.tracers.includes(q))?'It has been read at a detection point, so its origin is unknown.':'Check the ID.'}</div>`)
+   :`<p class="small mut" style="margin-top:10px">Recent tracers</p><div class="chips" style="flex-wrap:wrap">${Object.values(m.T).sort((a,b)=>b.last-a.last).slice(0,12).map(t=>`<button class="chip" data-act="traceT" data-id="${esc(t.id)}">${esc(t.id)}</button>`).join('')||'<span class="small mut">None yet.</span>'}</div>`}`;
+};
+function tracerCard(x){
+  const d=x.dose,P=PDB[d.farm+'|'+d.pad];
+  return`<section class="card" style="margin-top:12px"><h2>${esc(x.id)}</h2><p class="epc">${epc(x.id)}</p>
+   <div class="org" data-act="paddock" data-id="${esc(d.farm+'|'+d.pad)}" style="cursor:pointer;border:0"><span><b>${esc(d.pad)}</b><br><span class="small mut">${esc(FARMS[d.farm]?FARMS[d.farm].name:d.farm)}${P?' · '+esc(P.crop):''}</span></span><span class="v"><span class="pill p-ok">Origin</span></span></div>
+   <p class="small mut">Dosed into ${esc(d.cb||'a chaser bin')} by ${esc(d.by||d.device||'unknown')} · load ${esc(x.load.id)}${d.gps?` · <a class="lnk" href="https://maps.google.com/?q=${d.gps[0]},${d.gps[1]}" target="_blank" rel="noopener">📍 map</a>`:''}</p></section>
+   <section class="card"><h2>Detection points passed</h2><ol class="tl">${x.reads.map(r=>`<li><span class="n">${r.stage}</span><span><b>${esc(r.point||ST[r.stage].sh)}</b><br><span class="small mut">${fDT(r.at)}${r.by?' · '+esc(r.by):''}</span></span></li>`).join('')}</ol>
+   <p class="small mut">Now at <b>${esc(ST[x.stage].n)}</b> (stage ${x.stage}).</p></section>`;
+}
+function paddockSheet(k){
+  const[f,p]=k.split('|'),P=PDB[k],F=FARMS[f],ls=MODEL.loads.filter(l=>l.farm===f&&l.pad===p),kv=(a,b)=>`<div class="dr" style="grid-template-columns:8em minmax(0,1fr)"><span class="mut">${a}</span><span>${b}</span></div>`;
+  return`<div class="shh"><div><p class="small mut" style="margin:0">${esc(F.name)}, ${esc(F.town)}</p><h2 style="margin:0">${esc(p)}</h2></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  <h3>Harvest so far (live)</h3>${ls.length?`<p>${plural(ls.length,'load')}, about ${kt(ls.length*20)}, ${plural(ls.reduce((a,l)=>a+l.tracers.length,0),'tracer')}.</p>${ls.slice().reverse().map(l=>`<button class="row-b" data-act="traceT" data-id="${esc(l.tracers[0])}"><span class="ic">${I(ST[l.stage].ic,20)}</span><span><b>${esc(l.id)}</b><small>${fDT(l.rec.at)} · now at ${esc(ST[l.stage].sh)}</small></span><span class="pill">${esc(l.tracers.join(', '))}</span></button>`).join('')}`:'<p class="mut">No loads dosed from this paddock yet.</p>'}
+  ${P?`<h3>Paddock record <span class="pill">example setup data</span></h3>${kv('Crop',esc(P.crop))}${kv('Area',P.area+' ha, '+esc(P.soil))}${kv('Seed lot',esc(P.seed.lot)+', '+esc(P.seed.src))}${kv('Sown',fD(P.sow.t)+', '+P.seed.rate+' kg/ha')}${P.tr.map(([t,w])=>kv(fD(t),esc(w))).join('')}`:''}`;
+}
+function stageSheet(s){
+  const st=ST[s],x=MODEL.st[s],ls=MODEL.loads.filter(l=>l.stage===s),rd=MODEL.reads.filter(r=>r.stage===s).slice(-8).reverse();
+  return`<div class="shh"><div><p class="small mut" style="margin:0">Stage ${s} · ${ZN[st.z]}</p><h2 style="margin:0">${esc(st.n)}</h2></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  <p>${esc(st.d)}</p><div class="kp"><div><b>${x.loads}</b><span>Loads here now</span></div><div><b>${x.tracers}</b><span>Tracers here now</span></div></div>
+  ${DETECT[s]?`<p class="small"><span class="frk">${I('rfid',12)}</span> Detection point: ${esc(DETECT[s])}</p>`:''}
+  <h3>Latest reads here</h3>${rd.map(r=>`<div class="dr"><time>${fT(r.at)}</time><span>${esc(r.tracers.join(', '))}<br><span class="small mut">${esc(r.by||r.device)}</span></span><span></span></div>`).join('')||'<p class="mut small">None yet.</p>'}
+  <button class="btn gold w" style="margin-top:10px" data-act="detectAt" data-id="${s}">${I('rfid',18)}Record a read here</button>`;
+}
+function alertSheet(key){
+  const a=MODEL.alerts.find(x=>x.key===key);if(!a)return'<p>Alert cleared.</p>';
+  return`<div class="shh"><div><span class="pill p-${a.sev}">${{crit:'Critical',warn:'Warning',info:'Notice'}[a.sev]}</span><h2 style="margin:6px 0 0">${esc(a.title)}</h2><p class="small mut" style="margin:0">${esc(a.where)} · ${fDT(a.at)}</p></div><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  <h3>What happened</h3><p>${esc(a.detail)}</p><h3>Recommended next steps</h3><ol>${a.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+  ${UI.done[a.key]?'<p class="pill p-ok">Resolved</p>':`<button class="btn gold w" data-act="resolve" data-id="${esc(a.key)}">${I('check',18)}Mark resolved</button>`}`;
+}
+V.alerts=()=>{
+  const f=UI.af,list=MODEL.alerts.filter(a=>f==='open'?!UI.done[a.key]:UI.done[a.key]).sort((a,b)=>b.at-a.at);
+  return`<h1>Alerts</h1><div class="seg" role="group"><button data-act="af" data-id="open" aria-pressed="${f==='open'}">Open (${openAlerts().length})</button><button data-act="af" data-id="done" aria-pressed="${f==='done'}">Resolved (${MODEL.alerts.length-openAlerts().length})</button></div>
+  <section class="card" style="padding-top:2px;padding-bottom:2px">${list.map(a=>`<button class="row-b" data-act="openAlert" data-id="${esc(a.key)}"><span class="ic ${a.sev}">${I(a.where==='Live weather'?'cloud':'alert')}</span><span><b>${esc(a.title)}</b><small>${esc(a.where)} · ${ago(a.at)}</small></span><span class="pill p-${a.sev}">${{crit:'Critical',warn:'Warning',info:'Notice'}[a.sev]}</span></button>`).join('')||`<div class="empty" style="margin:12px 0">${f==='open'?'No open alerts. Alerts come from real scans (unknown or reused tracers, reads out of order) and the live weather.':'Nothing resolved yet.'}</div>`}</section>`;
+};
+V.data=()=>{
+  const q=UI.q.toLowerCase(),rows=MODEL.recs.slice().reverse().filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q));
+  return`<h1>Raw data</h1><div class="row" style="flex-wrap:nowrap;margin-bottom:10px"><input id="dq" type="search" placeholder="Filter: tracer, paddock, person…" value="${esc(UI.q)}"><button class="btn" data-act="csv">${I('share',18)}CSV</button></div>
+  <p class="small mut">${plural(rows.length,'record')} · every dose and read entered on any phone</p>
+  <section class="card" style="padding-top:2px;padding-bottom:2px">${rows.slice(0,150).map(r=>`<div class="dr"><time>${fT(r.at)}</time><span><b>${r.type==='dose'?'Dose · '+esc(r.pad):'Read · '+esc(r.point||ST[r.stage].sh)}</b> ${r.local?'<span class="pill p-warn">Waiting</span>':''}<br><span class="epc">${esc(r.tracers.join(' '))}</span><br><span class="small mut">${esc(r.by||'')} ${esc(r.device)} · ${fD(r.at)}${r.offline?' · made offline':''}${r.gps?' · 📍':''}</span></span><span></span></div>`).join('')||'<div class="empty" style="margin:12px 0">No records yet.</div>'}</section>`;
+};
+function settingsSheet(){
+  return`<div class="shh"><h2 style="margin:6px 0 0">Settings</h2><button class="x" data-act="close" aria-label="Close">${I('close')}</button></div>
+  <label class="small"><b>Your name</b> (shown on your scans)<input id="setName" value="${esc(UI.name)}" maxlength="40"></label>
+  <label class="small" style="display:block;margin-top:10px"><b>This phone</b><input id="setDev" value="${esc(UI.device)}" maxlength="30"></label>
+  <button class="btn gold w" style="margin-top:10px" data-act="saveSettings">Save</button>
+  <h3>Notifications</h3><button class="btn w" data-act="notifOn">${typeof Notification!=='undefined'&&Notification.permission==='granted'?'Notifications are on':'Allow notifications'}</button>
+  <h3>Simulation</h3><p class="small mut">The simulated demo with moving trucks, trains and ships is still here.</p><a class="btn w" href="/">${I('play',18)}Open the simulation</a>
+  ${installEvt?`<button class="btn w" style="margin-top:10px" data-act="install">${I('home',18)}Install on this phone</button>`:''}
+  <p class="small mut" style="margin-top:14px">Grain Trace Live. Shows only real records entered on phones, plus live weather from Open-Meteo.</p>`;
+}
+
+/* ---------- shell ---------- */
+const TABS=[['home','Home','home'],['scan','Scan','tracer'],['trace','Trace','search'],['alerts','Alerts','bell'],['log','Log','log']];
+let sheetKind=null,sheetArg=null;const hist=[];
+function openSheet(kind,arg){sheetKind=kind;sheetArg=arg;$('shIn').innerHTML=sheetHTML();$('sheet').classList.add('on');$('shIn').scrollTop=0;}
+function sheetHTML(){return sheetKind==='paddock'?paddockSheet(sheetArg):sheetKind==='alert'?alertSheet(sheetArg):sheetKind==='stage'?stageSheet(+sheetArg):sheetKind==='wx'?weatherSheet():sheetKind==='settings'?settingsSheet():'';}
+function closeSheet(){sheetKind=null;$('sheet').classList.remove('on');render(true);}
+function toast(x){const t=$('toast');t.textContent=x;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200);}
+function banner(a){FX.alertAt=Date.now();const b=$('ban');b.className='ban '+a.sev;b.innerHTML=`<span class="ic">${I(a.where==='Live weather'?'cloud':'alert')}</span><span><b>${{crit:'Critical alert',warn:'Warning',info:'Notice'}[a.sev]}</b>${esc(a.title)}</span>`;b.dataset.id=a.key;b.classList.add('on');clearTimeout(banner.h);banner.h=setTimeout(()=>b.classList.remove('on'),6000);}
+function checkNewAlerts(){
+  for(const a of openAlerts()){if(UI.seenAlerts[a.key])continue;UI.seenAlerts[a.key]=1;if(!checkNewAlerts.ready)continue;banner(a);sysNotify(a);}
+  checkNewAlerts.ready=true;saveUI();
+}
+let ptr=false;
+function render(force){
+  if(!MODEL)build();
+  $('clk').textContent=fT(Date.now());$('clkd').textContent=fD(Date.now());
+  const q=QUEUE.length+OUT.filter(x=>x.status!=='synced').length;
+  $('mode').textContent=SRV==='locked'?'Signed out: reload':SRV==='nostorage'?'Live · server storage not set up':`Live · ${isOnline()?(rsyncing?'uploading…':'online'):'no signal'}${q?` · ${q} waiting`:''}`;
+  const oa=openAlerts().length,rg=(Date.now()-FX.alertAt)/1000;
+  $('tabs').innerHTML=TABS.map(([k,n,ic])=>`<button class="tab${k==='alerts'&&rg<1.2?' ring':''}" style="--rd:${-rg}s" data-act="go" data-id="${k}"${UI.view===k?' aria-current="page"':''}><span class="pi">${I(ic,22)}</span>${n}${k==='alerts'&&oa?`<span class="bd">${oa}</span>`:''}</button>`).join('');
+  netStrip();
+  const ae=document.activeElement,busy=ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&$('view').contains(ae);
+  if(!force&&(busy||ptr))return;
+  if(!V[UI.view])UI.view='home';
+  $('view').style.setProperty('--ve',(-(Date.now()-FX.viewAt)/1000).toFixed(3)+'s');
+  if(!sheetKind||force){$('view').innerHTML=V[UI.view]();fxKpi();}
+  if(sheetKind&&force)$('shIn').innerHTML=sheetHTML();
+  fxSpawn();
+}
+function fxSpawn(){
+  const fx=$('fx'),pul=FX.pul;FX.pul={};
+  if(RM||UI.view!=='home'||sheetKind||document.hidden||!fx){FX.mv.length=0;return;}
+  const app=$('app').getBoundingClientRect(),c=el=>{const r=el.getBoundingClientRect();return[r.left-app.left+r.width/2,r.top-app.top+r.height/2];};
+  const tile=s=>document.querySelector('#view .fs[data-id="'+s+'"]');
+  const seen=new Set();let n=0;
+  for(const[a,b]of FX.mv.splice(0)){
+    const k=a+'>'+b;if(n>=6||seen.has(k))continue;seen.add(k);const A1=tile(a),B1=tile(b);if(!A1||!B1)continue;n++;
+    const[x0,y0]=c(A1),[x1,y1]=c(B1),dur=1000+Math.random()*350;
+    for(let j=0;j<5;j++){const g=document.createElement('i');g.className='gr'+(j===2?' tag':'');fx.append(g);
+      const mx=(x0+x1)/2+(Math.random()-.5)*20,my=Math.min(y0,y1)-22-Math.random()*26;
+      g.animate([{transform:`translate(${x0}px,${y0}px) scale(.5)`,opacity:0},{transform:`translate(${mx}px,${my}px) scale(1.2)`,opacity:1,offset:.5},{transform:`translate(${x1}px,${y1}px) scale(.7)`,opacity:.15}],{duration:dur,delay:j*90,easing:'ease-in-out',fill:'both'}).onfinish=()=>g.remove();}
+  }
+  for(const s of Object.keys(pul)){const T=tile(s);if(!T)continue;const[x,y]=c(T.querySelector('.fr')||T);
+    for(let j=0;j<2;j++){const r=document.createElement('i');r.className='ring';fx.append(r);
+      r.animate([{transform:`translate(${x}px,${y}px) scale(.3)`,opacity:.95},{transform:`translate(${x}px,${y}px) scale(2.8)`,opacity:0}],{duration:900,delay:j*260,easing:'ease-out',fill:'both'}).onfinish=()=>r.remove();}}
+}
+function fxKpi(){
+  if(FX.kpView!==UI.view){FX.kpView=UI.view;FX.kp={};}
+  document.querySelectorAll('#view .kp b').forEach((b,i)=>{
+    const txt=b.textContent,m=txt.match(/[\d,]+(\.\d+)?/);if(!m)return;
+    const num=parseFloat(m[0].replace(/,/g,'')),prev=FX.kp[i];FX.kp[i]=num;
+    if(RM||prev==null||prev===num)return;
+    const d=m[1]?m[1].length-1:0,comma=m[0].includes(','),pre=txt.slice(0,m.index),post=txt.slice(m.index+m[0].length),t0=performance.now();
+    const fmt=v=>comma?v.toLocaleString('en-AU',{minimumFractionDigits:d,maximumFractionDigits:d}):v.toFixed(d);
+    b.classList.add('bump');
+    const step=t=>{if(!b.isConnected)return;const k=Math.min(1,(t-t0)/650),v=prev+(num-prev)*(1-Math.pow(1-k,3));b.textContent=pre+fmt(v)+post;if(k<1)requestAnimationFrame(step);};
+    requestAnimationFrame(step);
+  });
+}
+function introPlay(){
+  const el=$('intro');if(!el)return;
+  let seen=false;try{seen=sessionStorage.getItem('gtl-intro')==='1';sessionStorage.setItem('gtl-intro','1');}catch(e){}
+  if(RM||seen){el.remove();return;}
+  let st='';for(let i=0;i<46;i++)st+=`<i style="left:${(i/46*100+Math.random()*1.5).toFixed(1)}%;height:${(60+Math.random()*110).toFixed(0)}px;animation-delay:-${(Math.random()*2.6).toFixed(2)}s;opacity:${(.7+Math.random()*.3).toFixed(2)}"></i>`;
+  el.innerHTML=`<div class="sun"></div><div class="wf">${st}</div>
+  <svg class="hv" viewBox="0 0 150 70"><rect x="38" y="20" width="70" height="30" rx="5" fill="#2f6b3c"/><rect x="88" y="6" width="26" height="22" rx="3" fill="#cfe8ff" stroke="#2f6b3c" stroke-width="3"/><rect x="4" y="38" width="40" height="10" rx="2" fill="#e0a526"/><rect x="58" y="10" width="10" height="12" fill="#2f6b3c"/><circle cx="58" cy="54" r="12" fill="#222"/><circle cx="58" cy="54" r="5" fill="#888"/><circle cx="104" cy="58" r="8" fill="#222"/><circle cx="104" cy="58" r="3" fill="#888"/></svg>
+  <div class="ttl"><b>${[...'GRAIN TRACE'].map((ch,i)=>`<span style="animation-delay:${(.25+i*.06).toFixed(2)}s">${ch===' '?'&nbsp;':ch}</span>`).join('')}</b><small><span class="livedot"></span> LIVE · PADDOCK TO PLATE</small></div><div class="skip">Tap to skip</div>`;
+  const end=()=>{el.classList.add('out');setTimeout(()=>el.remove(),700);};
+  el.addEventListener('click',end,{once:true});setTimeout(end,3000);
+}
+function cropStrip(){const b=document.querySelector('.bar');if(!b||b.querySelector('.crop'))return;let h='';for(let i=0;i<60;i++)h+=`<i style="left:${(i/60*100+Math.random()*1.2).toFixed(1)}%;height:${(6+Math.random()*10).toFixed(0)}px;animation-delay:-${(Math.random()*3.2).toFixed(2)}s"></i>`;
+  const d=document.createElement('div');d.className='crop';d.innerHTML=h;b.prepend(d);}
+
+function go(v){if(v!==UI.view){hist.push(UI.view);if(hist.length>20)hist.shift();FX.viewAt=Date.now();}UI.view=v;saveUI();render(true);$('view').scrollTop=0;}
+window.appBack=()=>{if(sheetKind){closeSheet();return true;}if(hist.length){UI.view=hist.pop();render(true);return true;}if(UI.view!=='home'){UI.view='home';render(true);return true;}return false;};
+function addId(field,raw){
+  let id=String(raw||'').trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');if(!id)return;if(/^\d+$/.test(id))id='TC-'+id.padStart(5,'0');
+  const list=field==='scanf'?UI.ids:UI.dids;
+  if(list.includes(id)){toast(`${id} is already scanned`);return;}
+  if(field==='scanf'&&MODEL.T[id]){toast(`${id} is already registered to ${MODEL.T[id].dose.pad}. Use a fresh tracer.`);return;}
+  list.push(id);if(field==='scanf')UI.fx={k:'scan',at:Date.now()};else{FX.pul[+UI.det]=1;pingHero();}
+  if(navigator.vibrate)try{navigator.vibrate(60);}catch(e){}saveUI();render(true);rigTick(1700);const t=$(field+'In');if(t)t.focus();
+}
+function pingHero(){const h=document.querySelector('.ping-hero');if(!h)return;h.classList.remove('go');void h.offsetWidth;h.classList.add('go');}
+const A={
+  go(d){go(d.id);},close(){closeSheet();},settings(){openSheet('settings');},wxSheet(){openSheet('wx');},
+  wx(){loadWeather(true);},wxRefresh(){loadWeather(true);toast('Updating the weather…');},
+  goDose(){UI.mode='dose';go('scan');},goDetect(){UI.mode='detect';go('scan');},
+  mode(d){UI.mode=d.id;saveUI();render(true);},cb(d){UI.cb=d.id;saveUI();render(true);},
+  setName(){const v=($('nm').value||'').trim();if(!v)return;UI.name=v;saveUI();render(true);toast('Thanks '+v.split(' ')[0]);},
+  testId(d){let id;do{id='TC-'+String(90000+Math.floor(Math.random()*9999)).padStart(5,'0');}while(MODEL.T[id]);addId(d.id,id);},
+  dropId(d){const[f,i]=d.id.split(':');(f==='scanf'?UI.ids:UI.dids).splice(+i,1);if(f==='scanf')UI.tossed=false;saveUI();render(true);},
+  toss(){UI.tossed=true;UI.fx={k:'toss',at:Date.now()};saveUI();render(true);rigTick(1300);},
+  async gps(){toast('Finding your location…');gpsNow=await new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res([+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5)]),()=>res(null),{enableHighAccuracy:true,timeout:10000});});toast(gpsNow?'Location attached':'Location not available');render(true);},
+  async doseGo(){
+    if(!UI.tossed||UI.ids.length<2)return;
+    const n=MODEL.loads.length+1,load='LD-'+new Date().toISOString().slice(2,10).replace(/-/g,'')+'-'+String(n).padStart(3,'0')+UI.device.slice(-3);
+    const r={id:uid(),type:'dose',tracers:UI.ids.slice(0,2),cb:UI.cb,farm:UI.farm,pad:UI.pad,load,tonnes:20};
+    const m0=UI.mb||.3,m1=m0>=.85?.25:Math.round((m0+.15)*100)/100;UI.mb=m1;UI.fx={k:'go',at:Date.now(),m0,m1,id:load};
+    UI.ids=[];UI.tossed=false;saveUI();lastDose=r;await addRecord(r);rigTick(5200);
+    toast(isOnline()?`${load} recorded`:`${load} saved on this phone. Uploads when you have signal`);},
+  async saveRead(){
+    if(!UI.dids.length)return;const s=+UI.det;
+    const r={id:uid(),type:'read',tracers:UI.dids.slice(),stage:s,point:DETECT[s]||ST[s].n};
+    UI.dids=[];saveUI();await addRecord(r);toast(`${plural(r.tracers.length,'read')} saved at ${SHORT[s]}`);},
+  detectAt(d){UI.det=+d.id;UI.mode='detect';sheetKind=null;$('sheet').classList.remove('on');go('scan');},
+  tm(d){UI.tm=d.id;saveUI();render(true);},traceT(d){UI.tq=d.id;UI.tm='tracer';sheetKind=null;$('sheet').classList.remove('on');go('trace');render(true);},
+  paddock(d){openSheet('paddock',d.id);},paddocks(){UI.tm='paddock';go('trace');},stage(d){openSheet('stage',d.id);},
+  af(d){UI.af=d.id;saveUI();render(true);},openAlert(d){openSheet('alert',d.id);},
+  resolve(d){UI.done[d.id]=Date.now();saveUI();closeSheet();toast('Marked resolved');},
+  saveSettings(){UI.name=$('setName').value.trim();UI.device=$('setDev').value.trim()||UI.device;saveUI();closeSheet();toast('Saved');},
+  csv(){const rows=[['time','type','tracers','farm','paddock','chaser_bin','load','stage','point','by','device','lat','lng','made_offline'],...MODEL.recs.map(r=>[new Date(r.at).toISOString(),r.type,r.tracers.join(' '),r.farm||'',r.pad||'',r.cb||'',r.load||'',r.stage||'',r.point||'',r.by||'',r.device||'',r.gps?r.gps[0]:'',r.gps?r.gps[1]:'',r.offline?'yes':''])];
+    const csv=rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v).join(',')).join('\n');
+    const f=new File([csv],`grain-trace-live_${new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')}.csv`,{type:'text/csv'});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Grain Trace records'}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();}},
+  async notifOn(){if(typeof Notification==='undefined'){toast('Install the app first to get notifications');return;}const p=await Notification.requestPermission();toast(p==='granted'?'Notifications on':'Notifications blocked');if(sheetKind)$('shIn').innerHTML=sheetHTML();},
+  async install(){if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice;}catch(e){}installEvt=null;},
+  sync(){syncRecords();syncNow();fetchRecords();fetchTeam();},
+  simOff(){simOff=!simOff;toast(simOff?'No signal (test). New records save on this phone.':'Signal back on');render(true);if(!simOff){syncRecords();syncNow();fetchRecords();}}
+};
+Object.assign(A,{
+  kind(d){UI.draft=UI.draft||{};UI.draft.kind=d.id;saveUI();render(true);},
+  photo(){$('photoIn').value='';$('photoIn').click();},
+  dropPhoto(){DRAFT_PHOTO=DRAFT_THUMB=null;render(true);},
+  async saveLog(){
+    const d=UI.draft||{kind:'Field check'},ref=(($('lref')||{}).value||'').trim(),note=(($('lnote')||{}).value||'').trim();
+    if(!ref&&!note&&!DRAFT_PHOTO){toast('Add a note, a reference or a photo');return;}
+    const x={id:'LG-'+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase(),kind:d.kind,title:d.kind+(ref?' · '+ref:''),ref,note,loggedAt:Date.now(),offline:!isOnline(),photo:DRAFT_PHOTO,thumb:DRAFT_THUMB,status:'queued'};
+    OUT.unshift(x);DB.put('logs',x).catch(()=>{});UI.draft={kind:d.kind,ref:'',note:''};DRAFT_PHOTO=DRAFT_THUMB=null;saveUI();
+    render(true);toast(isOnline()?'Saved. Uploading…':'Saved on this phone. Uploads when you have signal.');syncNow();}
+});
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(b&&!b.disabled&&A[b.dataset.act]){e.preventDefault();A[b.dataset.act]({...b.dataset});return;}
+  if(e.target===$('sheet'))closeSheet();
+  const bn=e.target.closest('#ban');if(bn){bn.classList.remove('on');openSheet('alert',bn.dataset.id);}
+});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
+  if(id==='scanf'||id==='dscan')addId(id,$(id+'In').value);
+  if(id==='tf'){UI.tq=$('tq').value.trim().toUpperCase();if(/^\d+$/.test(UI.tq))UI.tq='TC-'+UI.tq.padStart(5,'0');saveUI();render(true);}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='farmSel'){UI.farm=t.value;UI.pad=FARMS[UI.farm].pads[0];saveUI();render(true);if(WX&&WX.src==='farm')loadWeather(true);}
+  if(t.id==='padSel'){UI.pad=t.value;saveUI();}
+  if(t.id==='detSel'){UI.det=+t.value;saveUI();render(true);}
+  if(t.id==='photoIn')onPhoto(t);});
+document.addEventListener('input',e=>{if(e.target.id==='dq'){UI.q=e.target.value;clearTimeout(window._dq);window._dq=setTimeout(()=>{const p=e.target.selectionStart;render(true);const n=$('dq');if(n){n.focus();n.setSelectionRange(p,p);}},250);}logInput(e);});
+document.addEventListener('pointerdown',()=>{ptr=true;});document.addEventListener('pointerup',()=>{setTimeout(()=>{ptr=false;},0);});document.addEventListener('pointercancel',()=>{ptr=false;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKind)closeSheet();if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.wx[data-act]')){e.preventDefault();openSheet('wx');}});
+window.addEventListener('online',()=>{toast('Signal back. Uploading…');syncRecords();syncNow();fetchRecords();fetchTeam();loadWeather();});
+window.addEventListener('offline',()=>{render(true);toast('No signal. Scans save on this phone.');});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){fetchRecords();loadWeather();}});
+setInterval(()=>{render();},1000);
+setInterval(()=>{if(!document.hidden){fetchRecords();if(QUEUE.length)syncRecords();}},15000);
+setInterval(()=>{if(!document.hidden)loadWeather();},5*MIN);
+(async()=>{
+  cropStrip();introPlay();
+  try{SERVER=(await DB.get('server'))||[];QUEUE=(await DB.all('rq'))||[];OUT=((await DB.all('logs'))||[]).sort((a,b)=>b.loggedAt-a.loggedAt);}catch(e){}
+  build();checkNewAlerts();render(true);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('/live/sw.js',{scope:'/live/'}).then(r=>{swReg=r;}).catch(()=>{});
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;});
+  await fetchRecords();syncRecords();syncNow();fetchTeam();loadWeather();
+  setInterval(()=>{build();checkNewAlerts();},3000);
+})();
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "Grain Trace Live",
+  "short_name": "GT Live",
+  "description": "Live grain tracing: tracer doses, detection-point reads, alerts and live weather.",
+  "id": "/live/",
+  "start_url": "/live/",
+  "scope": "/live/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#17211c",
+  "theme_color": "#17211c",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
